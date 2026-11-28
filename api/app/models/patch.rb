@@ -144,7 +144,7 @@ class Patch < ApplicationRecord
        raise "invalid patch: #{self.to_s}, missing stop_onset_time" unless self.stop_onset_time.present?
        raise "invalid patch: #{self.to_s}, missing start_onset_time" unless self.start_onset_time.present?
      rescue Exception => e
-      debugger
+      # debugger
       raise e
      end
      return true

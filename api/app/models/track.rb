@@ -1,3 +1,5 @@
+require "open3"
+
 class Track  < ApplicationRecord
   include PgSearch::Model
   pg_search_scope :mp3_search, against: :mp3_tag
@@ -68,8 +70,9 @@ class Track  < ApplicationRecord
         end
         track.save
       rescue => e
-        # debugger
-        puts "ERROR re-attaching:#{track.track_name}"
+        message = "ERROR importing #{track_path}: #{e.class}: #{e.message}"
+        puts message
+        Rails.logger.error(message)
       end
     end
   end
@@ -103,27 +106,37 @@ class Track  < ApplicationRecord
   end
 
 
+  # Runs aubioonset on the file and stores the onset times.
+  # onset_count is nil when the file couldn't be analysed, 0 when it's silent.
   def detect_onset
-    if onset_times.blank?
-      aubiocut_command = "aubioonset -i \"#{( self.path_and_file )}\""
-      puts   "aubiocut_command: #{aubiocut_command}"
-      onsets = `#{aubiocut_command}`
-      puts "counted #{onsets.size}"
-      self.onset_times = onsets.split("\n")
-      self.onset_count = onset_times.size
-      self.save
-    end
+    return unless onset_times.blank?
+
+    output = run_aubio("aubioonset", "-i", path_and_file.to_s)
+    self.onset_times = output ? output.split("\n") : []
+    self.onset_count = output ? onset_times.size : nil
+    save
   end
 
   def detect_beat
-    if self.onset_times_beat_mode.blank?
-      aubiocut_command = "aubio beat -i \"#{( self.path_and_file )}\""
-      puts   "aubiocut_command: #{aubiocut_command}"
-      puts beats = `#{aubiocut_command}`
-      self.onset_times_beat_mode = beats.split("\n")
-      self.onset_count_beat_mode = self.onset_times_beat_mode.size
-      self.save
-    end
+    return unless onset_times_beat_mode.blank?
+
+    output = run_aubio("aubio", "beat", "-i", path_and_file.to_s)
+    self.onset_times_beat_mode = output ? output.split("\n") : []
+    self.onset_count_beat_mode = output ? onset_times_beat_mode.size : nil
+    save
+  end
+
+  # Runs an aubio command without a shell, so paths with $, ` or " pass through untouched.
+  # Returns stdout, or nil (and logs the error) if the command fails.
+  def run_aubio(*argv)
+    out, err, status = Open3.capture3(*argv)
+    return out if status.success?
+
+    Rails.logger.error("#{argv.first} failed for #{path_and_file}: #{err.lines.last&.strip}")
+    nil
+  rescue SystemCallError => e
+    Rails.logger.error("#{argv.first} failed for #{path_and_file}: #{e.message}")
+    nil
   end
 
 
@@ -135,9 +148,21 @@ class Track  < ApplicationRecord
     Shellwords.escape(path_and_file)
   end
 
+  # The track's path on the Mac, formatted for a Max message (see Track.max_escape).
   def native_path_name
-    return  Shellwords.escape(path_and_file.gsub(MUSIC_DIR,HOST_MUSIC_DIR))
-    
+    Track.max_escape(path_and_file.sub(/\A#{Regexp.escape(MUSIC_DIR.to_s)}/, HOST_MUSIC_DIR.to_s))
+  end
+
+  # The container path, formatted for a Max message. Sent as `track_path` for older devices.
+  def max_path_and_file
+    Track.max_escape(path_and_file)
+  end
+
+  # Paths sent to Max are not shell commands, so Shellwords.escape is wrong there: Max turns
+  # "\ " back into a space but keeps the backslash in "\(", "\'", "\[" and so on, and the
+  # file isn't found. Only escape what Max itself treats as a separator.
+  def self.max_escape(path)
+    path.to_s.gsub(/([ ,;])/) { "\\#{$1}" }
   end
 
   def track_name_pretty

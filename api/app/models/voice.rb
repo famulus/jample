@@ -92,7 +92,7 @@ class Voice   < ApplicationRecord
     current_audition = self.current_audition
     response = {
       track_id: current_audition.track.id.to_s,
-      track_path: current_audition.track.escaped_path_and_file,
+      track_path: current_audition.track.max_path_and_file,
       native_path_name: current_audition.track.native_path_name,
       
       title: current_audition.track.title || "NA",
