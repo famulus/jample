@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(bin/dc ps:*)",
+      "Bash(bin/dc logs:*)",
+      "Bash(bin/dc up -d:*)",
+      "Bash(bin/dc web bin/rails test:*)",
+      "Bash(bin/dc web bin/rails routes:*)",
+      "Bash(bin/dc web bin/rails runner:*)",
+      "Bash(bin/dc web bin/rails db:migrate:status:*)",
+      "Bash(bin/dc web bundle exec:*)",
+      "Bash(bin/dc web aubioonset:*)",
+      "Bash(bin/dc web ffprobe:*)",
+      "Bash(bin/dc frontend npm run build:*)",
+      "Bash(docker compose ps:*)",
+      "Bash(docker compose logs:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(curl -s http://localhost:3000/:*)"
+    ],
+    "ask": [
+      "Bash(bin/dc down:*)",
+      "Bash(bin/dc build:*)",
+      "Bash(bin/dc web bin/rails db:migrate)",
+      "Bash(bin/dc web bin/rails db:rollback:*)",
+      "Bash(bin/dc web bin/rails generate:*)",
+      "Bash(bin/dc web bundle install:*)",
+      "Bash(bin/dc frontend npm install:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(git merge:*)",
+      "Bash(git reset:*)",
+      "Bash(git checkout:*)",
+      "Bash(gh pr create:*)"
+    ],
+    "deny": [
+      "Read(./api/.env)",
+      "Read(./api/config/master.key)",
+      "Bash(cat api/.env:*)",
+      "Bash(bin/dc web bin/rails db:drop:*)",
+      "Bash(bin/dc web bin/rails db:reset:*)",
+      "Bash(bin/dc web bin/rails db:schema:load:*)",
+      "Bash(bin/dc web bin/rails reset:*)",
+      "Bash(bin/dc web bin/rake reset:*)",
+      "Bash(bin/dc down -v:*)",
+      "Bash(git push --force:*)"
+    ]
+  }
+}
