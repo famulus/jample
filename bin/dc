@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Run docker compose against the Jample stack from anywhere in the repo.
+#   bin/dc ps
+#   bin/dc up -d
+#   bin/dc web bin/rails test        # shorthand for: exec -T web bin/rails test
+#   bin/dc frontend npm run build
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT/api"
+
+case "${1:-}" in
+  web|frontend|db)
+    svc="$1"; shift
+    exec docker compose exec -T "$svc" "$@"
+    ;;
+  *)
+    exec docker compose "$@"
+    ;;
+esac
