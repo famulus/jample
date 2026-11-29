@@ -2,6 +2,7 @@ import React from 'react';
 import './App.css';
 import {  withStateMachine } from 'react-automata'
 import axios from 'axios';
+import { API } from './api.js';
 import { debounce } from "debounce";
 import LastImported from './LastImported.jsx';
 import DragAndDropWindow from './DragAndDropWindow';
@@ -64,7 +65,7 @@ class App extends React.Component {
   }
 
   searchAPI(){
-    axios.post('http://localhost:3000/set_filter', {
+    axios.post(`${API}/set_filter`, {
       filter_text: this.state.filter,
     }).then((response) => {
       this.setState({searchResults: response.data.filter_set_tracks})

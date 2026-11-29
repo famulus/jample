@@ -78,3 +78,9 @@ Rebuild (`bin/dc build web`) only after changing a Dockerfile, `Gemfile`, or `pa
 - `db/migrate/` is empty; `db/schema.rb` is the source of truth.
 - No linter is configured (no rubocop/eslint).
 - `pure_data/pure_data.rb` has a hardcoded old project path and is not part of the app.
+- Release stack (for musicians, separate from dev): `bin/build-release` builds `jample-web` from
+  `api/Dockerfile.release` (production Rails, React UI built into `public/`); `release/compose.yml`
+  runs it with its own Postgres volume, see `release/README.md`. To try it beside dev, use
+  `JAMPLE_PORT=3001` and `-p <other name>`. Production eager-loads, so `rails runner
+  'Rails.application.eager_load!'` must pass; two Mongoid leftovers (`duration_index.rb`,
+  `working_set.rb`) are skipped in `production.rb`. Images are arm64 only (Gemfile.lock platforms).

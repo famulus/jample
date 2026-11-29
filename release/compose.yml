@@ -1,0 +1,61 @@
+# Jample release stack: what a musician runs. Prebuilt images only, nothing is built or
+# installed at start-up, and no source code is needed.
+#
+#   cp jample.env.example jample.env      # then set JAMPLE_MUSIC_DIR
+#   docker compose --env-file jample.env up -d
+#   docker compose --env-file jample.env exec web bin/rails import_tracks   # first import
+#   docker compose --env-file jample.env down                              # stop (data is kept)
+#
+# Developers keep using api/docker-compose.yml. The two stacks have separate databases.
+
+name: jample
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jample
+      POSTGRES_PASSWORD: ${JAMPLE_DB_PASSWORD:-jample}
+      POSTGRES_DB: jample
+    volumes:
+      - db:/var/lib/postgresql/data
+    # No published port: only the web container can reach the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jample -d jample"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    image: ${JAMPLE_IMAGE:-jample-web}:${JAMPLE_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # Bound to this Mac only. The Max for Live device calls http://localhost:3000, so keep 3000
+    # unless you are testing next to the development stack.
+    ports:
+      - "127.0.0.1:${JAMPLE_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgres://jample:${JAMPLE_DB_PASSWORD:-jample}@db:5432/jample
+      # The music library, read-only. MUSIC_DIR is the path inside the container,
+      # HOST_MUSIC_DIR the same folder on the Mac.
+      MUSIC_DIR: /host_music
+      HOST_MUSIC_DIR: ${JAMPLE_MUSIC_DIR:?Set JAMPLE_MUSIC_DIR in jample.env to your music folder}
+      # Slices Rails renders for the device. Max reads them from the Mac path.
+      SLICE_DIR: /slices
+      HOST_SLICE_DIR: ${JAMPLE_SLICES_DIR:-${HOME}/Music/Jample/slices}
+      # Where the device's Keep button copies slices.
+      KEEP_DIR: /keep
+      HOST_KEEP_DIR: ${JAMPLE_KEEP_DIR:-${HOME}/Music/jample_slices}
+    volumes:
+      - ${JAMPLE_MUSIC_DIR:?Set JAMPLE_MUSIC_DIR in jample.env to your music folder}:/host_music:ro
+      - ${JAMPLE_SLICES_DIR:-${HOME}/Music/Jample/slices}:/slices
+      - ${JAMPLE_KEEP_DIR:-${HOME}/Music/jample_slices}:/keep
+      # secret_key_base and other small state that must survive updates.
+      - state:/app/storage
+
+volumes:
+  db:
+  state:

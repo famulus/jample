@@ -1,5 +1,6 @@
 import React, { Component } from 'react'
 import axios from 'axios';
+import { API } from './api.js';
 import DragAndDropAction from './DragAndDropAction.jsx'
 
 
@@ -34,7 +35,7 @@ export default class DragAndDropWindow extends Component {
   sendTrackToDatabase(files){
     console.log("hello from sendTrackToDatabase()")
 
-    axios.post('http://localhost:3000/drag_and_drop', {
+    axios.post(`${API}/drag_and_drop`, {
       artist: "Sark Muppes",
       title: "Snekdown Boogie"
     })

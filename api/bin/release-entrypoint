@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Entrypoint for the release image (Dockerfile.release). The development image uses
+# bin/docker-entrypoint instead.
+set -euo pipefail
+
+rm -f /app/tmp/pids/server.pid
+
+# Rails needs a secret_key_base in production. A musician shouldn't have to make one, so generate
+# it once and keep it in the state volume (/app/storage) so it survives restarts and updates.
+# config/environments/production.rb reads it.
+secret_file=/app/storage/secret_key_base
+if [[ -z "${SECRET_KEY_BASE:-}" && ! -s "$secret_file" ]]; then
+  (umask 077 && ruby -rsecurerandom -e 'print SecureRandom.hex(64)' > "$secret_file")
+fi
+
+# Create the database on first run, load the schema, and apply any migrations from an update.
+if [[ "$*" == *"rails server"* ]]; then
+  echo ">> Jample ${JAMPLE_VERSION:-dev}: preparing database"
+  bundle exec rails db:prepare
+fi
+
+exec "$@"

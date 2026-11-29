@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Builds the Jample release image from api/Dockerfile.release.
+#
+#   bin/build-release                    # local build, tagged jample-web:latest and :<version>
+#   bin/build-release 0.1.0              # same, with an explicit version
+#   JAMPLE_IMAGE=ghcr.io/<owner>/jample-web bin/build-release 0.1.0 --push
+#                                        # build for linux/arm64 and push to a registry
+#
+# The version defaults to the short git commit. --push needs `docker login` to the registry first.
+# Gemfile.lock lists only aarch64-linux, so images are Apple Silicon only for now; adding Intel
+# needs `bundle lock --add-platform x86_64-linux` and PLATFORMS=linux/arm64,linux/amd64.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+IMAGE="${JAMPLE_IMAGE:-jample-web}"
+PLATFORMS="${PLATFORMS:-linux/arm64}"
+VERSION="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
+PUSH=0
+for arg in "$@"; do
+  case "$arg" in
+    --push) PUSH=1 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    *) VERSION="$arg" ;;
+  esac
+done
+
+args=(--file "$ROOT/api/Dockerfile.release" --build-arg "JAMPLE_VERSION=$VERSION"
+      --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest")
+if [[ $PUSH == 1 ]]; then
+  docker buildx build --platform "$PLATFORMS" "${args[@]}" --push "$ROOT/api"
+else
+  docker buildx build "${args[@]}" --load "$ROOT/api"
+fi
+echo "Built $IMAGE:$VERSION"

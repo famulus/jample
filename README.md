@@ -17,7 +17,7 @@ This setup provides hot-reloading for both the Rails API and the React frontend,
 
 ## 🎛️ Thin Max for Live device (JampleThin)
 
-`maxJample/JampleThin.amxd` replaces Jample04 with a device that holds no logic. Rails picks the
+`maxJample/JampleThin.amxd` is the Max for Live instrument, and it holds no logic. Rails picks the
 slice, cuts it to a WAV with ffmpeg (3 ms fades, source sample rate kept), and replies with a message Max
 passes straight to `buffer~`.
 
@@ -35,50 +35,6 @@ passes straight to `buffer~`.
 - The device is generated: edit `maxJample/build_device.py` and run
   `python3 maxJample/build_device.py`. Don't edit the `.amxd` or `.maxpat` by hand.
 - The voice id is stored with the Live set; a new device picks a random one.
-
----
-
-## 🎛️ Max for Live device (Jample04)
-
-The old instrument (now archived) is the preset `archival/maxJample/Jample04-1.adv`. The `.adv` is a gzipped
-Ableton XML preset (saved by Live 12.2.6). It doesn't contain the patch; it points to
-`~/Music/Ableton/User Library/Presets/Instruments/Max Instrument/Imported/Jample04.amxd`, and it stores:
-
-- `voice_id` = `36782224`: the `pattr` value that identifies this device to the API as a `Voice`
-- 8 `live.button`s and 1 `live.toggle` (all off)
-- an empty `pattrstorage tinyJample` blob
-
-The `.amxd` it points to is not in this repo. The `archival/maxJample/Jample04.amxd` here is an older version that reads
-`track_path` instead of `native_path_name`. Don't edit `.adv` or `.amxd` files by hand.
-
-### How a random sample is loaded
-
-1. The randomize `live.button` goes through a `gate` that the `live.toggle` opens. It sends
-   `get http://localhost:3000/randomize_voice/<voice_id>` to `maxurl`.
-2. `maxurl` → `dict.unpack body:` → `dict.deserialize` fans the JSON out to one `dict.unpack` per key
-   (title, artist, album, start, duration, native_path_name, the onset indices, and the four nudge URLs).
-3. `duration` → `sprintf setsize %.2f` → `buffer~ ---patch 2` (sizes the buffer in ms).
-4. `native_path_name`, `start` and `duration` feed `sprintf read %s %i %i`. Its output goes through `t b s` into a message
-   box, and then to `buffer~ ---patch`, which `waveform~` displays.
-5. MIDI: `notein` → `stripnote` → `start` on `play~ ---patch` → `plugout~`, and note-off (velocity 0) → `stop`.
-6. Other buttons: back/forward through audition history (`back_one_audition`, `forward_one_audition`), shift the
-   slice by one onset or grow/shrink it (the `get_slice/...` URLs from the last response), and export
-   (`writewave` to `~/Music/jample_slices/slice_<random>.wav`, then reveal it in Finder via the `shell` external).
-7. `js jampleLoad.js` is an unused stub.
-
-### Known bug: the previous sample's start time is used
-
-`dict.deserialize` fires its `dict.unpack` objects right to left by their x position: `duration:` (x=1108), then
-`native_path_name:` (x=1022), then `start:` (x=993). The path goes into `sprintf`'s hot left inlet before the new
-start arrives, so every `read` uses **the previous sample's start**. If that start is past the end of the new
-file, nothing loads and no waveform appears. Otherwise the sample starts at the wrong place. Replaying the Rails log
-reproduced every reported failure this way.
-
-To fix it in Max, replace the three objects with one `dict.unpack native_path_name: start: duration:` and wire its
-outlets 0, 1 and 2 to the `sprintf read` inlets 0, 1 and 2 (`dict.unpack` sends its outlets right to left). Keep
-`duration` also going to `setsize`.
-
-Paths sent to Max must not be shell-escaped. The API's `Track.max_escape` escapes only spaces, commas and semicolons.
 
 ---
 
@@ -162,6 +118,66 @@ Tests use minitest and a separate `jample_test` database. `DATABASE_URL` from `.
 the test environment at development, so `api/config/test_database.rb` swaps the database name, and
 `test/test_helper.rb` refuses to run against any database not ending in `_test`. To create it:
 `bin/dc web bash -c 'RAILS_ENV=test bin/rails db:create db:schema:load'`.
+
+---
+
+## 📦 Building a Release Image
+
+The dev stack above reads your source files live. The release stack in `release/` is what
+musicians run: a prebuilt image with Rails in production mode and the React UI built in, so it
+does not pick up code changes until you rebuild it. Rebuild when you cut a release, not after
+every edit.
+
+### 1. Build the image
+
+From the repo root:
+
+```bash
+bin/build-release            # tags jample-web:latest and jample-web:<git commit>
+bin/build-release 0.1.0      # or tag an explicit version
+```
+
+This builds `api/Dockerfile.release`. `api/Dockerfile.release.dockerignore` keeps `api/.env`
+and local data out of the image. Code-only rebuilds reuse the cached gem and npm layers; a
+`Gemfile` or `package.json` change takes longer.
+
+### 2. Run or update the release stack
+
+```bash
+cd release
+cp jample.env.example jample.env   # first time only; set JAMPLE_MUSIC_DIR
+docker compose --env-file jample.env up -d
+```
+
+`up -d` replaces the web container with the new image. Database migrations run at start-up,
+and the database (Docker volume `jample_db`) and imported tracks are kept. First import:
+`docker compose --env-file jample.env exec web bin/rails import_tracks`.
+
+### 3. Try it next to the dev stack
+
+The dev stack already uses port 3000, so run the release stack on another port and project name:
+
+```bash
+cd release
+JAMPLE_PORT=3001 docker compose -p jample-try --env-file jample.env up -d
+curl localhost:3001/m4l/random/1
+```
+
+The Max device only talks to port 3000, so test the release on 3001 with curl or the browser.
+
+### 4. Publish (optional)
+
+To share images through a registry, log in with `docker login`, then:
+
+```bash
+JAMPLE_IMAGE=ghcr.io/<owner>/jample-web bin/build-release 0.1.0 --push
+```
+
+Set the same `JAMPLE_IMAGE` (and `JAMPLE_VERSION`) in `jample.env`; users then update with
+`docker compose --env-file jample.env pull` followed by `up -d`. Images are Apple Silicon only
+for now, because `api/Gemfile.lock` lists only the `aarch64-linux` platform.
+
+See `release/README.md` for the musician-facing instructions.
 
 ---
 

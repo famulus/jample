@@ -1,6 +1,7 @@
 import React from 'react';
 import './App.css';
 import axios from 'axios';
+import { API } from './api.js';
 import truncate from 'truncate';
 
 
@@ -23,7 +24,7 @@ export default class LastImported extends React.Component {
 
   findRecentImports() {
     // console.log("hello from findRecentImports()")
-    axios.get('http://localhost:3000/get_recent_tracks')
+    axios.get(`${API}/get_recent_tracks`)
      .then((response) => {
         // console.log("Recent Imports:" , response.data);
         this.setState({lastImported: response.data})
