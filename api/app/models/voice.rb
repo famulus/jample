@@ -1,6 +1,4 @@
 class Voice   < ApplicationRecord
-  include TimeHelpers
-
 
   DURATION_IN_SLICES = 20
 
@@ -11,13 +9,6 @@ class Voice   < ApplicationRecord
   belongs_to :current_audition, class_name: "Audition", optional: true
   has_one :previous_audition, **{class_name: "Audition"}
   has_one :next_audition, **{class_name: "Audition"}
-
-
-
-  def randomize_voice(subset_of_track_ids)
-    return nil unless random_audition!(subset_of_track_ids)
-    return_voice_hash
-  end
 
   # Picks a random window of DURATION_IN_SLICES onsets from a random track in track_ids that has
   # enough onsets, and makes it the current audition. Returns the audition, or nil if no track fits.
@@ -90,97 +81,4 @@ class Voice   < ApplicationRecord
 
     update!(current_audition: target)
   end
-
-
-  # def get_slice
-  #   current_audition = self.current_audition
-  #   response = self.return_voice_hash()
-  #   puts response
-  #   return response
-
-  # end
-
-  def back_one_audition
-    return_voice_hash if step_history!(:back)
-  end
-
-
-  def forward_one_audition
-    return_voice_hash if step_history!(:forward)
-  end
-
-
-  def return_voice_hash
-    current_audition = self.current_audition
-    response = {
-      track_id: current_audition.track.id.to_s,
-      track_path: current_audition.track.max_path_and_file,
-      native_path_name: current_audition.track.native_path_name,
-      
-      title: current_audition.track.title || "NA",
-      artist: current_audition.track.artist || "NA",
-      album: current_audition.track.album || "NA",
-      year: current_audition.track.year || "NA",
-      start_onset_index: current_audition.start_onset_index,
-      stop_onset_index: current_audition.stop_onset_index,
-      start: sec_dot_milli_to_milli(current_audition.start_onset_time), 
-      duration: (self.duration ) ,
-
-    }.merge(self.sample_modification_links())
-
-    
-  end
-
-
-  def to_json
-    # debugger #if self.duration < 0
-    return self.return_voice_hash
-  end
-
-
-
-  def duration
-    duration = (sec_dot_milli_to_milli(self.current_audition.stop_onset_time) - sec_dot_milli_to_milli(self.current_audition.start_onset_time) ).round(5)
-    return duration
-  end
-
-
-  def sample_modification_links
-    current_audition = self.current_audition
-
-    shift_slice_forward_one_index = {
-      start_onset_index: current_audition.start_onset_index+1,
-      stop_onset_index: current_audition.stop_onset_index+1,
-      url: "get http://localhost:3000/get_slice/#{self.max_for_live_voice_id}/#{current_audition.track_id}/#{current_audition.start_onset_index+1}/#{current_audition.stop_onset_index+1}",
-    }
-
-    shift_slice_backward_one_index = {
-      start_onset_index: current_audition.start_onset_index-1,
-      stop_onset_index: current_audition.stop_onset_index-1,
-      url: "get http://localhost:3000/get_slice/#{self.max_for_live_voice_id}/#{current_audition.track_id}/#{current_audition.start_onset_index-1}/#{current_audition.stop_onset_index-1}",
-    }
-
-    grow_by_one_index = {
-      start_onset_index: current_audition.start_onset_index,
-      stop_onset_index: current_audition.stop_onset_index+1,
-      url: "get http://localhost:3000/get_slice/#{self.max_for_live_voice_id}/#{current_audition.track_id}/#{current_audition.start_onset_index}/#{current_audition.stop_onset_index+1}",
-    }
-
-    shrink_by_one_index = {
-      start_onset_index: current_audition.start_onset_index,
-      stop_onset_index: current_audition.stop_onset_index-1,
-      url: "get http://localhost:3000/get_slice/#{self.max_for_live_voice_id}/#{current_audition.track_id}/#{current_audition.start_onset_index}/#{current_audition.stop_onset_index-1}",
-    }
-
-    return_hash = {        
-      shift_slice_forward_one_index: shift_slice_forward_one_index,
-      shift_slice_backward_one_index: shift_slice_backward_one_index,
-      grow_by_one_index: grow_by_one_index,
-      shrink_by_one_index: shrink_by_one_index,
-   } 
-  end
-
-
-
-
 end

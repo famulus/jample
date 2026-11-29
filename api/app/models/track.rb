@@ -246,11 +246,6 @@ class Track  < ApplicationRecord
     Track.max_escape(path_and_file.sub(/\A#{Regexp.escape(MUSIC_DIR.to_s)}/, HOST_MUSIC_DIR.to_s))
   end
 
-  # The container path, formatted for a Max message. Sent as `track_path` for older devices.
-  def max_path_and_file
-    Track.max_escape(path_and_file)
-  end
-
   # Paths sent to Max are not shell commands, so Shellwords.escape is wrong there: Max turns
   # "\ " back into a space but keeps the backslash in "\(", "\'", "\[" and so on, and the
   # file isn't found. Only escape what Max itself treats as a separator.

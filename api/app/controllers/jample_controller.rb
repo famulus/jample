@@ -5,31 +5,6 @@ class JampleController < ApplicationController
   end
 
 
-
-  def randomize_voice
-    voice = Voice.find_or_create_by({max_for_live_voice_id: params[:id]})
-    subset_of_track_ids = CurrentPatch.get_current_filter_set
-    voice_specifier = voice.randomize_voice(subset_of_track_ids)
-    render(json: voice_specifier)
-  end
-
-
-
-
-  def voice
-    voice = Voice.find_or_create_by({max_for_live_voice_id: params[:id]})
-    puts "voice:#{voice}"
-    current_audition = voice.current_audition
-    if(current_audition.blank? || current_audition.start_onset_index.blank?)
-      render(json: {})
-      return
-    end
-    render(json: voice.to_json)
-  end
-
-
-
-
   def mp3tag
     track_id = params[:track_id]
     if track_id.present?
@@ -47,27 +22,6 @@ class JampleController < ApplicationController
     end
   end
 
-
-
-  def get_slice
-    voice = Voice.find_or_create_by({max_for_live_voice_id: params[:voice]})
-    current_audition = voice.current_audition
-    track_id = params[:track_id]
-
-    if track_id.present?
-      track = Track.find(track_id.to_s)
-      current_audition.start_onset_index = params[:start_onset_index].to_i
-      current_audition.stop_onset_index = params[:stop_onset_index].to_i
-      track_onset_array = track.onset_times
-      current_audition.start_onset_time = track_onset_array[current_audition.start_onset_index]
-      current_audition.stop_onset_time = track_onset_array[current_audition.stop_onset_index]
-
-      current_audition.save
-      voice.save
-    end
-    response = voice.return_voice_hash
-    render(json: response)
-  end
 
 
   def youtube_dl
@@ -123,19 +77,6 @@ class JampleController < ApplicationController
     render(json: {})
   end
 
-
-  def back_one_audition
-    voice = Voice.find_or_create_by({max_for_live_voice_id: params[:voice]})
-    response = voice.back_one_audition()
-    render(json: response)
-  end
-
-
-  def forward_one_audition
-    voice = Voice.find_or_create_by({max_for_live_voice_id: params[:voice]})
-    response = voice.forward_one_audition()
-    render(json: response)
-  end
 
   # orders tracks by "most recent", limit 15
   def get_recent_tracks
