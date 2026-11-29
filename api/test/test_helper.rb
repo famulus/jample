@@ -1,6 +1,11 @@
 ENV['RAILS_ENV'] ||= 'test'
+require_relative '../config/test_database'
 require_relative '../config/environment'
 require 'rails/test_help'
+
+# Never run tests against the development database (it holds the real library).
+test_db = ActiveRecord::Base.connection_db_config.database.to_s
+abort "Refusing to run tests against database '#{test_db}'" unless test_db.end_with?("_test")
 
 class ActiveSupport::TestCase
   # Run tests in parallel with specified workers

@@ -42,6 +42,9 @@ Rails.application.routes.draw do
 
   get 'randomize_voice/:id' => 'jample#randomize_voice'
 
+  # Thin Max for Live device (maxJampleRewrite): one GET per button, see M4lController.
+  get 'm4l/:command/:voice' => 'm4l#command'
+
   post 'set_filter/' => 'jample#set_filter'
   post 'set_current_patch_set_name/' => 'jample#set_current_patch_set_name'
   post 'duplicate_patch_set/' => 'jample#duplicate_patch_set'

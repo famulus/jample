@@ -24,3 +24,6 @@
 .DS_Store
 vendor
 .env
+
+# Slices rendered for the Max for Live device
+/public/slices/

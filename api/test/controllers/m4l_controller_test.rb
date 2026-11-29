@@ -1,0 +1,154 @@
+require "test_helper"
+
+class M4lControllerTest < ActionDispatch::IntegrationTest
+  FILES = Rails.root.join("test/fixtures/files")
+  VOICE = "36782224"
+  HOST = "/Users/someone/jample/api/public/slices"
+
+  setup do
+    @root = Dir.mktmpdir("slices")
+    @keep = Dir.mktmpdir("kept")
+    Slice.root = @root
+    Slice.host_root = HOST
+    Slice.keep_root = @keep
+
+    # 30 onsets, one every 0.5 s from 10 s, so windows are easy to check.
+    @onsets = (0...30).map { |i| format("%.6f", 10 + i * 0.5) }
+    @track = make_track("Boards of Canada - 23 - Magic Window.mp3", @onsets,
+                        artist: "Boards of Canada", title: "Magic Window")
+    CurrentPatch.create!(subset_search_string: @track.id)
+  end
+
+  teardown do
+    Slice.root = SLICE_DIR
+    Slice.host_root = HOST_SLICE_DIR
+    Slice.keep_root = KEEP_DIR
+    FileUtils.rm_rf([@root, @keep])
+  end
+
+  def make_track(name, onsets, **attrs)
+    Track.create!(path_and_file: FILES.join(name).to_s, onset_times: onsets, onset_count: onsets.size, **attrs)
+  end
+
+  def m4l(command, voice: VOICE)
+    get "/m4l/#{command}/#{voice}"
+    assert_response :success
+    response.parsed_body
+  end
+
+  def voice
+    Voice.find_by!(max_for_live_voice_id: VOICE).reload
+  end
+
+  def window
+    a = voice.current_audition
+    [a.start_onset_index, a.stop_onset_index]
+  end
+
+  # The container file behind a reply's Mac path.
+  def local_file(reply)
+    assert_equal "replace", reply["load"].first
+    reply["load"].last.sub(HOST, @root)
+  end
+
+  test "random renders a slice and replies with a ready-made buffer~ message" do
+    reply = m4l("random")
+    path = reply["load"].last
+    assert path.start_with?("#{HOST}/#{VOICE}/"), path
+    assert_no_match(/\s/, path)
+    assert File.size?(local_file(reply))
+
+    start, stop = window
+    assert_equal 20, stop - start
+    assert_equal "Boards of Canada - Magic Window | onsets #{start}-#{stop}", reply["label"]
+  end
+
+  test "random skips tracks without enough onsets" do
+    CurrentPatch.last.update!(subset_search_string: make_track("16 I`ve Been Away.mp3", @onsets.first(5)).id)
+    reply = m4l("random")
+    assert_nil reply["load"]
+    assert_match(/enough onsets/, reply["label"])
+  end
+
+  test "current replies with the same slice, and explains when there is none" do
+    assert_match(/press random/, m4l("current")["label"])
+    first = m4l("random")
+    assert_equal first, m4l("current")
+  end
+
+  test "back and forward walk the audition history" do
+    first = m4l("random")
+    second = m4l("random")
+    assert_equal first["load"], m4l("back")["load"]
+    assert_match(/no earlier/, m4l("back")["label"])
+    assert_equal second["load"], m4l("forward")["load"]
+    assert_match(/no later/, m4l("forward")["label"])
+  end
+
+  test "history survives new auditions (voice_id is no longer nulled)" do
+    3.times { m4l("random") }
+    assert_equal 3, voice.auditions.count
+  end
+
+  test "earlier, later, grow and shrink move the window by one onset" do
+    m4l("random")
+    voice.current_audition.update!(start_onset_index: 5, stop_onset_index: 25,
+                                   start_onset_time: @onsets[5], stop_onset_time: @onsets[25])
+    m4l("later");   assert_equal [6, 26], window
+    m4l("earlier"); assert_equal [5, 25], window
+    m4l("grow");    assert_equal [5, 26], window
+    m4l("shrink");  assert_equal [5, 25], window
+    assert_equal @onsets[5], voice.current_audition.start_onset_time
+  end
+
+  test "window moves stop at the ends of the track" do
+    m4l("random")
+    voice.current_audition.update!(start_onset_index: 9, stop_onset_index: 29,
+                                   start_onset_time: @onsets[9], stop_onset_time: @onsets[29])
+    reply = m4l("later")
+    assert_nil reply["load"]
+    assert_match(/end of track/, reply["label"])
+    assert_equal [9, 29], window
+  end
+
+  test "each change renders a new file name so Max never reuses a stale buffer" do
+    a = m4l("random")["load"].last
+    b = m4l("grow")["load"].last
+    c = m4l("nudge_later")["load"].last
+    assert_equal 3, [a, b, c].uniq.size
+  end
+
+  test "nudge moves the start by 3 ms and keeps the stop" do
+    m4l("random")
+    start = voice.current_audition.start_onset_time.to_d
+    stop = voice.current_audition.stop_onset_time
+    m4l("nudge_later")
+    assert_equal start + BigDecimal("0.003"), voice.current_audition.start_onset_time.to_d
+    m4l("nudge_earlier")
+    assert_equal start, voice.current_audition.start_onset_time.to_d
+    assert_equal stop, voice.current_audition.stop_onset_time
+  end
+
+  test "keep copies the slice into the keep folder with a readable name" do
+    m4l("random")
+    reply = m4l("keep")
+    assert_nil reply["load"]
+    name = reply["label"].delete_prefix("kept: ")
+    assert_match(/\ABoards of Canada - Magic Window \d+\.\d{3}s\.wav\z/, name)
+    assert File.size?(File.join(@keep, name))
+  end
+
+  test "unknown commands get a label, not an error" do
+    assert_match(/unknown command/, m4l("explode")["label"])
+  end
+
+  test "missing HOST_APP_DIR is reported in the label" do
+    Slice.host_root = nil
+    assert_match(/HOST_APP_DIR/, m4l("random")["label"])
+  end
+
+  test "a broken track file is reported in the label" do
+    @track.update!(path_and_file: "/nowhere/missing.mp3")
+    assert_match(/\Aerror: source not found/, m4l("random")["label"])
+  end
+end

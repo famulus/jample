@@ -5,49 +5,90 @@ class Voice   < ApplicationRecord
   DURATION_IN_SLICES = 20
 
   has_many :auditions, **{dependent: :destroy}
-  has_one :current_audition, **{class_name: "Audition"}
+  # The current audition is stored in voices.current_audition_id. It used to be a has_one on
+  # auditions.voice_id, which nulled voice_id on the previous audition every time a new one was
+  # assigned, so back/forward had no history to walk.
+  belongs_to :current_audition, class_name: "Audition", optional: true
   has_one :previous_audition, **{class_name: "Audition"}
   has_one :next_audition, **{class_name: "Audition"}
 
 
 
   def randomize_voice(subset_of_track_ids)
-    begin
-      track_id = subset_of_track_ids.shuffle.first
+    return nil unless random_audition!(subset_of_track_ids)
+    return_voice_hash
+  end
 
-      # remember for undo
+  # Picks a random window of DURATION_IN_SLICES onsets from a random track in track_ids that has
+  # enough onsets, and makes it the current audition. Returns the audition, or nil if no track fits.
+  def random_audition!(track_ids)
+    # Pick the id first: sorting whole rows (onset_times, mp3 tags) by RANDOM() takes ~250 ms.
+    track_id = Track.where(id: track_ids)
+                    .where("onset_count > ?", DURATION_IN_SLICES)
+                    .order(Arel.sql("RANDOM()"))
+                    .pick(:id)
+    return nil unless track_id
 
-      # debugger
-      current_audition  = self.auditions.create({track_id: track_id, })
-      self.current_audition = current_audition
+    track = Track.find(track_id)
 
+    onsets = track.onset_times
+    start_index = rand(0..(onsets.size - 1 - DURATION_IN_SLICES))
+    stop_index = start_index + DURATION_IN_SLICES
+    audition = auditions.create!(
+      track: track,
+      start_onset_index: start_index,
+      stop_onset_index: stop_index,
+      start_onset_time: onsets[start_index],
+      stop_onset_time: onsets[stop_index]
+    )
+    update!(current_audition: audition)
+    audition
+  end
 
-      puts "\n\n OKOK"
-      puts Audition.count
-      puts "\n\n OKOK"
+  # Moves the current audition's start and stop by whole onsets. Returns false (and changes
+  # nothing) if the result would leave the track or have no length.
+  def move_window!(start_delta, stop_delta)
+    audition = current_audition
+    return false unless audition&.track
 
-      track = Track.find(track_id.to_s)
-      track_onset_array = track.onset_times
-      track_path = track.escaped_path_and_file
-      max_start_index = track_onset_array.size - DURATION_IN_SLICES # figure out the max starting index that won't go out of bounds
-      current_audition.start_onset_index = rand(0...max_start_index) # pick a random starting index
-      # debugger if (current_audition.start_onset_index == nil)
-      current_audition.stop_onset_index = 
-        [(current_audition.start_onset_index + DURATION_IN_SLICES),
-         (track_onset_array.size - 1)].min
+    onsets = audition.track.onset_times
+    start_index = audition.start_onset_index + start_delta
+    stop_index = audition.stop_onset_index + stop_delta
+    return false if start_index.negative? || stop_index > onsets.size - 1 || start_index >= stop_index
 
-      current_audition.start_onset_time = track.onset_times[current_audition.start_onset_index]
-      current_audition.stop_onset_time = track.onset_times[current_audition.stop_onset_index]
-      # debugger if current_audition.stop_onset_time.to_i < 1
-      current_audition.save
-      self.save 
-      response = self.return_voice_hash()
-      puts response
-    rescue => e
-      puts e
-    end
+    audition.update!(
+      start_onset_index: start_index,
+      stop_onset_index: stop_index,
+      start_onset_time: onsets[start_index],
+      stop_onset_time: onsets[stop_index]
+    )
+  end
 
-    return response
+  # Moves the current audition's start time by milliseconds, keeping the stop where it is.
+  def nudge_start!(milliseconds)
+    audition = current_audition
+    return false unless audition
+
+    start = audition.start_onset_time.to_d + (milliseconds.to_d / 1000)
+    return false if start.negative? || start >= audition.stop_onset_time.to_d - BigDecimal("0.01")
+
+    audition.update!(start_onset_time: format("%.6f", start))
+  end
+
+  # Makes the previous (:back) or next (:forward) audition of this voice current.
+  def step_history!(direction)
+    return false unless current_audition
+
+    scope = auditions.where.not(id: current_audition.id)
+    target =
+      if direction == :back
+        scope.where("created_at <= ?", current_audition.created_at).order(created_at: :desc, id: :desc).first
+      else
+        scope.where("created_at >= ?", current_audition.created_at).order(created_at: :asc, id: :asc).first
+      end
+    return false unless target
+
+    update!(current_audition: target)
   end
 
 
@@ -60,31 +101,12 @@ class Voice   < ApplicationRecord
   # end
 
   def back_one_audition
-
-    current_audition = self.auditions.where("created_at < ?", self.current_audition.created_at ).order(created_at: :desc).first
-    if current_audition.present?
-      self.current_audition = current_audition
-      self.save
-      response = self.return_voice_hash()
-      puts response
-      return response
-
-    end
-    
+    return_voice_hash if step_history!(:back)
   end
 
 
   def forward_one_audition
-
-    current_audition = self.auditions.where("created_at < ?", self.current_audition.created_at).order(created_at: :asc).first
-    if current_audition.present?
-      self.current_audition = current_audition
-      self.save
-      response = self.return_voice_hash()
-      puts response
-      return response 
-    end
-    
+    return_voice_hash if step_history!(:forward)
   end
 
 

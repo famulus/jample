@@ -16,6 +16,8 @@ services:
     volumes:
       - .:/myapp
       - ${HOST_MUSIC_DIR}:${MUSIC_DIR}:ro
+      # "keep" from the Max for Live device copies slices here (writable)
+      - ${HOME}/Music/jample_slices:/jample_slices
 
     ports:
       - "3000:3000"
@@ -25,6 +27,10 @@ services:
       # Either rely on DATABASE_URL or your config/database.yml reading these:
       DATABASE_URL: ${DATABASE_URL}
       MUSIC_DIR: ${MUSIC_DIR}
+      # api/ as the Mac sees it, so Rails can hand Max a path to rendered slices.
+      # Set HOST_APP_DIR in .env to override; otherwise it's the folder compose runs from (api/).
+      HOST_APP_DIR: ${HOST_APP_DIR:-${PWD}}
+      KEEP_DIR: /jample_slices
       # Or, if you prefer discrete vars in database.yml:
       # PGHOST: db
       # PGUSER: ${POSTGRES_USER}
