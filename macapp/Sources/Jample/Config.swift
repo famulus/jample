@@ -1,0 +1,123 @@
+import Foundation
+
+/// Where the app keeps its settings, and the bundled compose file.
+enum Paths {
+    /// ~/Library/Application Support/Jample, or $JAMPLE_APP_DIR (for testing beside a real install).
+    static let appDir: URL = {
+        if let custom = ProcessInfo.processInfo.environment["JAMPLE_APP_DIR"], !custom.isEmpty {
+            return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
+        }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return support.appendingPathComponent("Jample", isDirectory: true)
+    }()
+
+    static var envFile: URL { appDir.appendingPathComponent("jample.env") }
+    static var serverLog: URL { appDir.appendingPathComponent("server.log") }
+
+    /// release/compose.yml, copied into Contents/Resources by build.sh.
+    static var composeFile: URL? { Bundle.main.url(forResource: "compose", withExtension: "yml") }
+}
+
+/// The release stack's env file (same keys as release/jample.env.example). The app reads and
+/// writes JAMPLE_MUSIC_DIR; the other keys are left as the user set them. JAMPLE_PROJECT is the
+/// app's own key: the compose project name, so a test copy can run beside a real one.
+struct EnvFile {
+    let url: URL
+
+    func read() -> [String: String] {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
+        var values: [String: String] = [:]
+        for raw in text.components(separatedBy: .newlines) {
+            var line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            if line.hasPrefix("export ") { line.removeFirst("export ".count) }
+            guard let eq = line.firstIndex(of: "=") else { continue }
+            let key = line[..<eq].trimmingCharacters(in: .whitespaces)
+            let value = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
+            values[key] = Self.unquote(value)
+        }
+        return values
+    }
+
+    /// Sets one key, replacing its line if present and appending it otherwise.
+    func set(_ key: String, to value: String) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var lines: [String]
+        if let text = try? String(contentsOf: url, encoding: .utf8) {
+            lines = text.components(separatedBy: "\n")
+            if lines.last == "" { lines.removeLast() }
+        } else {
+            lines = ["# Jample settings, written by Jample.app. Keys are listed in release/jample.env.example."]
+        }
+        let newLine = "\(key)=\(Self.quote(value))"
+        if let i = lines.firstIndex(where: { Self.keyOf($0) == key }) {
+            lines[i] = newLine
+        } else {
+            lines.append(newLine)
+        }
+        try (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    private static func keyOf(_ line: String) -> String? {
+        var l = line.trimmingCharacters(in: .whitespaces)
+        if l.hasPrefix("#") { return nil }
+        if l.hasPrefix("export ") { l.removeFirst("export ".count) }
+        guard let eq = l.firstIndex(of: "=") else { return nil }
+        return l[..<eq].trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Single quotes are literal in compose env files. A path containing one gets double quotes,
+    /// where `\` and `"` are escaped and `$` is doubled so it isn't interpolated.
+    static func quote(_ value: String) -> String {
+        if !value.contains("'") { return "'\(value)'" }
+        let escaped = value
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "$", with: "$$")
+        return "\"\(escaped)\""
+    }
+
+    static func unquote(_ value: String) -> String {
+        if value.count >= 2, value.hasPrefix("'"), value.hasSuffix("'") {
+            return String(value.dropFirst().dropLast())
+        }
+        if value.count >= 2, value.hasPrefix("\""), value.hasSuffix("\"") {
+            return String(value.dropFirst().dropLast())
+                .replacingOccurrences(of: "$$", with: "$")
+                .replacingOccurrences(of: "\\\"", with: "\"")
+                .replacingOccurrences(of: "\\\\", with: "\\")
+        }
+        // Unquoted: an inline comment starts at " #".
+        if let hash = value.range(of: " #") { return value[..<hash.lowerBound].trimmingCharacters(in: .whitespaces) }
+        return value
+    }
+}
+
+/// The settings the app needs, read fresh from the env file each time.
+struct StackConfig {
+    let values: [String: String]
+
+    static func load() -> StackConfig { StackConfig(values: EnvFile(url: Paths.envFile).read()) }
+
+    private func value(_ key: String) -> String? {
+        guard let v = values[key], !v.isEmpty else { return nil }
+        return (v as NSString).expandingTildeInPath
+    }
+
+    var musicDir: String? { value("JAMPLE_MUSIC_DIR") }
+    var musicDirIsValid: Bool {
+        var isDir: ObjCBool = false
+        guard let dir = musicDir else { return false }
+        return FileManager.default.fileExists(atPath: dir, isDirectory: &isDir) && isDir.boolValue
+    }
+    var port: Int { Int(values["JAMPLE_PORT"] ?? "") ?? 3000 }
+    var project: String { value("JAMPLE_PROJECT") ?? "jample" }
+    var image: String { "\(value("JAMPLE_IMAGE") ?? "jample-web"):\(value("JAMPLE_VERSION") ?? "latest")" }
+    /// Folders the stack bind-mounts read-write; created up front so they belong to the user.
+    var writableDirs: [String] {
+        let home = NSHomeDirectory()
+        return [value("JAMPLE_SLICES_DIR") ?? "\(home)/Music/Jample/slices",
+                value("JAMPLE_KEEP_DIR") ?? "\(home)/Music/jample_slices"]
+    }
+    var url: URL { URL(string: "http://127.0.0.1:\(port)/")! }
+}
