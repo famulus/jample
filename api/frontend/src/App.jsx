@@ -1,6 +1,5 @@
 import React from 'react';
 import './App.css';
-import {  withStateMachine } from 'react-automata'
 import axios from 'axios';
 import { API } from './api.js';
 import { debounce } from "debounce";
@@ -12,38 +11,9 @@ import Footer from './Footer';
 import truncate from 'truncate';
 
 
-const statechart = {
-  initial: 'start',
-  states: {
-    start: {
-      on: {
-        typing: 'typing',
-        requesting: 'requesting',
-      },
-      onEntry: 'start',
-    },
-    typing: {
-      on: {
-        requesting: 'requesting',
-      },
-    },
-    requesting: {
-      on: {
-        results: 'results',
-        typing: 'typing',
-      },
-      onEntry: 'searchAPI',
-    },
-    results: {
-      on: {
-        typing: 'typing',
-        requesting: 'requesting',
-
-      },
-    },
-  },
-}
-
+// Search status, shown by FilteredTracks:
+//   start -> typing (debounced 1 s) -> requesting -> results
+// Clicking a track skips the debounce and requests straight away.
 class App extends React.Component {
 
   constructor( props ){
@@ -60,35 +30,36 @@ class App extends React.Component {
     this.state = {
       filter: '',
       searchResults: [],
-      numFilteredResults: 0
+      numFilteredResults: 0,
+      status: 'start'
     }
   }
 
   searchAPI(){
+    this.setState({status: 'requesting'})
     axios.post(`${API}/set_filter`, {
       filter_text: this.state.filter,
     }).then((response) => {
-      this.setState({searchResults: response.data.filter_set_tracks})
-      this.setState({numFilteredResults: response.data.current_filter_size} )
-      this.props.transition('results')
+      this.setState({
+        searchResults: response.data.filter_set_tracks,
+        numFilteredResults: response.data.current_filter_size,
+        status: 'results'
+      })
     });
   }
 
   debounceDone(){
-    // console.log('hello from debounceDone()')
-    this.props.transition('requesting')
+    this.searchAPI()
   }
 
   debounceInput(e){
-    // console.log('hello from debounceInput(e)')
-    this.setState({filter: e.target.value })
-    this.props.transition('typing')
+    this.setState({filter: e.target.value, status: 'typing'})
     this.debounceDone()
   }
 
   updateFilterFromChild(e){
-    this.setState({filter: e })
-    this.props.transition('requesting')
+    this.debounceDone.clear()
+    this.setState({filter: e}, () => this.searchAPI())
   }
 
   formatTracks(tracks){
@@ -149,4 +120,4 @@ class App extends React.Component {
   }
 }
 
-export default withStateMachine(statechart)(App)
+export default App

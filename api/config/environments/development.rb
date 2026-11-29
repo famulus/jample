@@ -25,13 +25,6 @@ Rails.application.configure do
     config.cache_store = :null_store
   end
 
-  # Active Storage (kept; harmless even for API-only)
-  config.active_storage.service = :local
-
-  # Mailer (dev-friendly defaults)
-  config.action_mailer.raise_delivery_errors = false
-  config.action_mailer.perform_caching = false
-
   # Deprecations (Rails 8 keeps these APIs)
   config.active_support.deprecation = :log
   config.active_support.disallowed_deprecation = :raise
@@ -40,7 +33,6 @@ Rails.application.configure do
   # DB / job logging
   config.active_record.migration_error = :page_load
   config.active_record.verbose_query_logs = true
-  config.active_job.verbose_enqueue_logs = true
 
   # Strict callbacks (you had this; still valid)
   config.action_controller.raise_on_missing_callback_actions = true
@@ -54,7 +46,5 @@ Rails.application.configure do
     config.file_watcher = ActiveSupport::EventedFileUpdateChecker
   end
 
-  # You can also disable Spring/Bootsnap during tricky reload sessions:
-  # ENV["DISABLE_SPRING"] = "1"
   # ENV["DISABLE_BOOTSNAP"] = "1"
 end

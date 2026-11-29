@@ -17,9 +17,6 @@ Rails.application.configure do
     config.secret_key_base = secret_file.read.strip
   end
 
-  # No image uploads in Jample; this silences the image_processing warning at boot.
-  config.active_storage.variant_processor = :disabled
-
   # Full error reports are disabled.
   config.consider_all_requests_local = false
 
@@ -54,19 +51,6 @@ Rails.application.configure do
 
   # Caching (pick a real cache in production if needed; e.g., Redis).
   # config.cache_store = :redis_cache_store, { url: ENV["REDIS_URL"] }
-
-  # Active Job backend (choose one and set adapter/env if you use jobs).
-  # config.active_job.queue_adapter = :solid_queue
-  # config.active_job.queue_name_prefix = "jample_api_production"
-
-  # Active Storage service
-  config.active_storage.service = :local
-  # For cloud storage, switch to :amazon / :google / :azure and configure credentials.
-
-  # Mailer
-  config.action_mailer.perform_caching = false
-  # config.action_mailer.raise_delivery_errors = true
-  # config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "https" }
 
   # I18n
   config.i18n.fallbacks = true

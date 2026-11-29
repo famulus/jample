@@ -1,6 +1,5 @@
 import React from 'react';
 import './App.css';
-import { State } from 'react-automata'
 
 
 
@@ -46,16 +45,12 @@ export default class FilteredTracks extends React.Component {
                  value={this.props.parentState.filter}
                  />
           <div className="message">
-            <State is="requesting">
-
-
+            {this.props.parentState.status === 'requesting' &&
             <section className='loading-spinner'>
               <div className='ball fade-in-1'></div>
               <div className='ball fade-in-2'></div>
               <div className='ball fade-in-3'></div>
-            </section>
-
-            </State>
+            </section>}
           </div>
         </div>
 
@@ -74,7 +69,7 @@ export default class FilteredTracks extends React.Component {
               </li>
             )}
           </ul>
-          <State is="results">{emptyMessage}</State>
+          {this.props.parentState.status === 'results' && emptyMessage}
         </div>
       </div>
     )

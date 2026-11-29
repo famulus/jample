@@ -29,13 +29,6 @@ Rails.application.configure do
   # Disable CSRF protection for tests.
   config.action_controller.allow_forgery_protection = false
 
-  # Use the temporary test storage service.
-  config.active_storage.service = :test
-
-  # Mailer setup for tests.
-  config.action_mailer.perform_caching = false
-  config.action_mailer.delivery_method = :test
-
   # Deprecations
   config.active_support.deprecation = :stderr
   config.active_support.disallowed_deprecation = :raise
