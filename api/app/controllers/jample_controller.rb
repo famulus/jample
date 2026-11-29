@@ -86,18 +86,26 @@ class JampleController < ApplicationController
   end
 
 
+  # The Filtered Tracks list shows at most this many tracks; current_filter_size is the full count.
+  # An empty search matches the whole library (thousands of tracks), so the list is capped and
+  # each track is sent with only the fields the list displays.
+  FILTER_LIST_LIMIT = 100
+  FILTER_LIST_FIELDS = %i[id title artist path_and_file bpm].freeze
+
+  # Sets the search the Max device draws slices from and returns the matching tracks.
+  # An empty filter_text (or "*") means every track with enough onsets.
   def set_filter
     currPatch = CurrentPatch.last
-    currPatch.subset_search_string = params[:filter_text]
+    currPatch.subset_search_string = params[:filter_text].to_s
     currPatch.subset_search_string = '' if params[:filter_text]=="*"
-    puts  currPatch.subset_search_string 
     currPatch.save
 
-    puts "filter set to: #{currPatch.subset_search_string}"
-    @current_filter = CurrentPatch.last.subset_search_string
-    @current_filter_size = CurrentPatch.get_current_filter_set.size
-    @filter_set_tracks = CurrentPatch.get_current_filter_set[0..15].map{|track_id| Track.find(track_id)}
-    render(json: {current_filter: @current_filter, current_filter_size: @current_filter_size, filter_set_tracks: @filter_set_tracks})
+    filter_set = CurrentPatch.get_current_filter_set
+    shown_ids = filter_set.first(FILTER_LIST_LIMIT)
+    by_id = Track.where(id: shown_ids).select(*FILTER_LIST_FIELDS).index_by { |t| t.id.to_s }
+    filter_set_tracks = shown_ids.filter_map { |id| by_id[id.to_s] }.map { |t| t.as_json(only: FILTER_LIST_FIELDS) }
+
+    render(json: {current_filter: currPatch.subset_search_string, current_filter_size: filter_set.size, filter_set_tracks: filter_set_tracks})
   end
 
 

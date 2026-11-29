@@ -56,6 +56,8 @@ export default class FilteredTracks extends React.Component {
 
         <div className="num-filtered-tracks">
           Number Filtered Tracks: {this.props.parentState.numFilteredResults}
+          {searchResults.length < this.props.parentState.numFilteredResults &&
+            ` (showing first ${searchResults.length})`}
         </div>
 
         <h2>Filtered Tracks:</h2>

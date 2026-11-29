@@ -14,6 +14,8 @@ import truncate from 'truncate';
 // Search status, shown by FilteredTracks:
 //   start -> typing (debounced 1 s) -> requesting -> results
 // Clicking a track skips the debounce and requests straight away.
+// On first load the empty search is sent at once, so the list starts with all tracks (and the
+// Max device's filter is reset to the whole library, matching what the list shows).
 class App extends React.Component {
 
   constructor( props ){
@@ -33,6 +35,14 @@ class App extends React.Component {
       numFilteredResults: 0,
       status: 'start'
     }
+  }
+
+  componentDidMount(){
+    this.searchAPI()
+  }
+
+  componentWillUnmount(){
+    this.debounceDone.clear()
   }
 
   searchAPI(){
