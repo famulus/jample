@@ -1,4 +1,31 @@
-# Jample API + Frontend
+# Jample
+
+Jample is a sampler instrument that turns your whole music library into playable material.
+Point it at a folder of songs and it imports every track, finds the onsets (the attacks of
+notes and drum hits) with aubio, and, where a track has a steady beat, its tempo in BPM.
+From then on you play it from Ableton Live: the JampleThin Max for Live device asks Jample
+for a random slice of a random song, cut cleanly between two onsets, and loads it straight
+into its sample buffer.
+
+It's built for digging and happy accidents rather than careful sample prep:
+
+- **Rnd** pulls a new random slice. Back and forward step through the slices you've heard.
+- Earlier, later, grow, shrink and nudge move or resize the slice within the song, onset by
+  onset, until it sits right.
+- **Keep** saves the slice you like as a WAV (in `~/Music/jample_slices` by default) and shows
+  it in Finder, ready to drop into a track.
+- The web UI (http://localhost:3000 in the release stack) lets you browse and search your
+  library, including by tempo, e.g. `funk ~120bpm`.
+- **Jample.app** is a small Mac app that starts and stops everything for you, picks your
+  music folder and imports new music, so musicians never need a terminal. See
+  `macapp/README.md` and `release/README.md`.
+
+Your music folder is only ever read, never changed. Everything else in this README is about
+developing Jample.
+
+---
+
+## Jample API + Frontend
 
 A full-stack Dockerized development environment for **Rails 7.1 (API mode)** and **React (Vite)**, backed by **PostgreSQL**.  
 This setup provides hot-reloading for both the Rails API and the React frontend, while remaining production-deployable with minimal changes.
