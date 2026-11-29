@@ -22,9 +22,8 @@ The web UI uses `set_filter` and `get_recent_tracks` (`JampleController`). Route
 Always use the wrapper `bin/dc` (it runs `docker compose --env-file api/.env` from the repo root;
 plain `docker compose` would miss the variables in `api/.env`). The dev database is the SQLite
 file `~/jample-data/development.sqlite3` on the Mac (bind-mounted at `/jample_data`; override with
-`JAMPLE_DATA_DIR`): never move or delete it, and never `down -v`. The old Postgres data is still in
-`api/tmp/db` (service `db`, now behind the `postgres` profile, stopped): don't delete it until
-the user says so.
+`JAMPLE_DATA_DIR`): never move or delete it, and never `down -v`. The Postgres data was deleted
+on 2026-11-29 (dumps remain in `~/jample-backups/2026-11-29/`).
 
 ```bash
 bin/dc ps                           # is the stack up?
@@ -65,7 +64,7 @@ Rebuild (`bin/dc build web`) only after changing a Dockerfile, `Gemfile`, or `pa
   without explicit permission. Tests use the separate test database.
 - The music library is mounted read-only. Don't write to or delete from it.
 - Never read or print `api/.env` (credentials). Its keys are POSTGRES_USER/PASSWORD/DB,
-  DATABASE_URL (both now only for the old Postgres), MUSIC_DIR, HOST_MUSIC_DIR.
+  DATABASE_URL (unused leftovers from Postgres), MUSIC_DIR, HOST_MUSIC_DIR.
 - `.amxd` / `.adv` files are binary Ableton devices: don't edit them. `.maxpat` and `.pd` are
   text and can be read, but changes need the user to test in Max, so propose them first.
 - Shelling out is done with backticks and string interpolation; when touching those commands,

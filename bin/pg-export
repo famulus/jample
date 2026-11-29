@@ -4,8 +4,7 @@
 #
 #   bin/pg-export <postgres container> <output dir> [user] [database]
 #
-#   bin/dc --profile postgres up -d db               # the old dev database
-#   bin/pg-export api-db-1 ~/jample-backups/2026-11-29/dev/export
+#   bin/pg-export <container> ~/jample-export
 #
 # user and database default to the container's own POSTGRES_USER and POSTGRES_DB, so the dev
 # credentials in api/.env never pass through this script. For the release volume (user and

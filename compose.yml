@@ -5,25 +5,6 @@
 name: api
 
 services:
-  # The old Postgres dev database, kept only so its data can be exported again
-  # (bin/pg-export). It no longer starts with the stack; start it on its own with
-  #   bin/dc --profile postgres up -d db
-  # Its files stay in api/tmp/db until you delete them.
-  db:
-    image: postgres:16-alpine
-    profiles: ["postgres"]
-    volumes:
-      - ./api/tmp/db:/var/lib/postgresql/data
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
-      interval: 2s
-      timeout: 3s
-      retries: 30
-
   web:
     build: ./api
     entrypoint: ["docker-entrypoint"]
