@@ -1999,7 +1999,7 @@
   "dependency_cache": [
    {
     "name": "jample_reveal.js",
-    "bootpath": "/Users/kark/Documents/jample/maxJample",
+    "bootpath": "/Users/kark/Documents/jample/m4l",
     "type": "TEXT",
     "implicit": 1
    }
