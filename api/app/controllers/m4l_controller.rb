@@ -42,7 +42,7 @@ class M4lController < ApplicationController
       ms = command == "nudge_later" ? NUDGE_MS : -NUDGE_MS
       return Slice.message("can't nudge further") unless voice.nudge_start!(ms)
     when "keep"
-      return Slice.message(Slice.new(voice).keep)
+      return Slice.new(voice).keep
     else
       return Slice.message("unknown command: #{command} (use #{COMMANDS.join(', ')})")
     end

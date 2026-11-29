@@ -10,4 +10,5 @@ YOUTUBE_SOURCE_TRACKS = ENV["HOST_MUSIC_DIR"]
 SLICE_DIR = Rails.root.join('public', 'slices').to_s
 HOST_APP_DIR = ENV["HOST_APP_DIR"] # api/ as seen from the Mac, e.g. /Users/me/jample/api
 HOST_SLICE_DIR = HOST_APP_DIR.present? ? File.join(HOST_APP_DIR, 'public', 'slices') : nil
-KEEP_DIR = ENV["KEEP_DIR"] # where "keep" copies slices (~/Music/jample_slices on the Mac)
+KEEP_DIR = ENV["KEEP_DIR"] # where "keep" copies slices, inside the container
+HOST_KEEP_DIR = ENV["HOST_KEEP_DIR"] # the same folder on the Mac (~/Music/jample_slices)

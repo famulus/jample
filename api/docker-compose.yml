@@ -31,6 +31,7 @@ services:
       # Set HOST_APP_DIR in .env to override; otherwise it's the folder compose runs from (api/).
       HOST_APP_DIR: ${HOST_APP_DIR:-${PWD}}
       KEEP_DIR: /jample_slices
+      HOST_KEEP_DIR: ${HOME}/Music/jample_slices
       # Or, if you prefer discrete vars in database.yml:
       # PGHOST: db
       # PGUSER: ${POSTGRES_USER}

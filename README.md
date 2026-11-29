@@ -17,7 +17,7 @@ This setup provides hot-reloading for both the Rails API and the React frontend,
 
 ## 🎛️ Thin Max for Live device (JampleThin)
 
-`maxJampleRewrite/JampleThin.amxd` replaces Jample04 with a device that holds no logic. Rails picks the
+`maxJample/JampleThin.amxd` replaces Jample04 with a device that holds no logic. Rails picks the
 slice, cuts it to a WAV with ffmpeg (3 ms fades, source sample rate kept), and replies with a message Max
 passes straight to `buffer~`.
 
@@ -29,16 +29,18 @@ passes straight to `buffer~`.
 - Slices are written to `api/public/slices/<voice id>/` (gitignored, newest 50 kept per device). `api/` is
   bind-mounted, so the Mac sees them right away. `HOST_APP_DIR` (the Mac path of `api/`) defaults to the
   folder compose runs from, and can be overridden in `.env`.
-- `keep` copies the slice to `~/Music/jample_slices`, mounted at `/jample_slices` in the `web` container.
-- The device is generated: edit `maxJampleRewrite/build_device.py` and run
-  `python3 maxJampleRewrite/build_device.py`. Don't edit the `.amxd` or `.maxpat` by hand.
+- `keep` copies the slice to `~/Music/jample_slices` (mounted at `/jample_slices` in the `web` container) and
+  replies with `reveal`, the file's Mac path. `maxJample/jample_reveal.js` (node.script, Max's built-in Node)
+  shows it in Finder; keep it in the same folder as the `.amxd`.
+- The device is generated: edit `maxJample/build_device.py` and run
+  `python3 maxJample/build_device.py`. Don't edit the `.amxd` or `.maxpat` by hand.
 - The voice id is stored with the Live set; a new device picks a random one.
 
 ---
 
 ## 🎛️ Max for Live device (Jample04)
 
-The instrument used in Ableton Live is the preset `maxJample/Jample04-1.adv`. The `.adv` is a gzipped
+The old instrument (now archived) is the preset `archival/maxJample/Jample04-1.adv`. The `.adv` is a gzipped
 Ableton XML preset (saved by Live 12.2.6). It doesn't contain the patch; it points to
 `~/Music/Ableton/User Library/Presets/Instruments/Max Instrument/Imported/Jample04.amxd`, and it stores:
 
@@ -46,7 +48,7 @@ Ableton XML preset (saved by Live 12.2.6). It doesn't contain the patch; it poin
 - 8 `live.button`s and 1 `live.toggle` (all off)
 - an empty `pattrstorage tinyJample` blob
 
-The `.amxd` it points to is not in this repo. The `maxJample/Jample04.amxd` here is an older version that reads
+The `.amxd` it points to is not in this repo. The `archival/maxJample/Jample04.amxd` here is an older version that reads
 `track_path` instead of `native_path_name`. Don't edit `.adv` or `.amxd` files by hand.
 
 ### How a random sample is loaded

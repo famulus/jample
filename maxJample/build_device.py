@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Generates the thin Jample Max for Live instrument.
 
-    python3 maxJampleRewrite/build_device.py
+    python3 maxJample/build_device.py
 
-writes maxJampleRewrite/JampleThin.maxpat (readable patcher JSON) and
-maxJampleRewrite/JampleThin.amxd (the same patcher wrapped as a Live instrument).
+writes maxJample/JampleThin.maxpat (readable patcher JSON) and
+maxJample/JampleThin.amxd (the same patcher wrapped as a Live instrument).
 
 The device holds no logic. Each button sends one GET to the Rails API:
 
     GET http://localhost:3000/m4l/<command>/<voice id>
 
 and the reply is {"load": ["replace", "<path>.wav"], "label": "..."}. `load` goes straight
-into buffer~, `label` into a comment. Playback is play~ on MIDI notes. See
+into buffer~, `label` into a comment. Keep's reply adds "reveal": "<Mac path>", which
+jample_reveal.js (node.script, keep it next to the .amxd) shows in Finder. Playback is play~ on MIDI notes. See
 api/app/controllers/m4l_controller.rb for the commands.
 
 Edit this script and re-run it rather than editing the generated files.
@@ -104,7 +105,10 @@ voice_id = box("newobj", [760, 240, 90, 22], "pattr voice_id", 1, 3, varname="vo
                saved_attribute_attributes={"valueof": {
                    "parameter_longname": "voice_id", "parameter_shortname": "voice_id",
                    "parameter_type": 0, "parameter_mmax": 1000000000.0, "parameter_modmode": 3,
-                   "parameter_invisible": 1}})
+                   "parameter_invisible": 1,
+                   # Without an initial value a fresh pattr outputs nothing when banged, so the
+                   # random-id branch never ran and every device used voice id 0.
+                   "parameter_initial": [0.0], "parameter_initial_enable": 1}})
 parameters[voice_id] = ["voice_id", "voice_id", 0]
 is_new = obj("route 0", 760, 280, 2, 2)
 new_id = obj("random 100000000", 760, 320, 2, 1)
@@ -122,7 +126,7 @@ wire(current, request)
 # --- reply: pass `load` to buffer~ and `label` to the display ------------------------------
 body = obj("dict.unpack body:", 40, 280, 1, 2)
 deserialize = obj("dict.deserialize", 40, 320, 1, 1, ["dictionary"])
-reply = obj("dict.unpack load: label:", 40, 360, 1, 3)
+reply = obj("dict.unpack load: label: reveal:", 40, 360, 1, 4)
 buffer = obj("buffer~ ---slice 2", 40, 420, 1, 2, ["float", "bang"])
 show_label = obj("prepend set", 260, 400, 1, 1)
 label = box("comment", [260, 440, 340, 18], "press Rnd", 1, 0, present=[4, 120, 340, 18])
@@ -132,6 +136,16 @@ wire(deserialize, reply)
 wire(reply, buffer, 0)
 wire(reply, show_label, 1)
 wire(show_label, label)
+
+# --- keep: the reply's `reveal` is the kept file's Mac path; show it in Finder ---------------
+# node.script runs jample_reveal.js (next to this script) in Max's built-in Node.
+# Not "reveal": node.script rejected it ("extra arguments for message reveal"), apparently
+# treating it as one of its own messages before the script sees it.
+reveal = obj("prepend show_in_finder", 260, 360, 1, 1)
+finder = box("newobj", [260, 400, 220, 22], "node.script jample_reveal.js @autostart 1", 1, 2,
+             saved_object_attributes={"autostart": 1, "defer": 0, "watch": 0})
+wire(reply, reveal, 2)
+wire(reveal, finder)
 
 waveform = box("waveform~", [260, 470, 340, 64], None, 5, 6,
                ["float", "float", "float", "float", "list", ""],
@@ -170,7 +184,8 @@ patcher = {
         "boxes": boxes,
         "lines": lines,
         "parameters": {**parameters, "inherited_shortname": 1},
-        "dependency_cache": [],
+        "dependency_cache": [{"name": "jample_reveal.js", "bootpath": str(HERE), "type": "TEXT",
+                              "implicit": 1}],
         "latency": 0,
         "is_mpe": 0,
         "minimum_live_version": "",

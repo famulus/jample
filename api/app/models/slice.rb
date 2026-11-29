@@ -4,7 +4,8 @@ require "fileutils"
 #
 # The device only does `buffer~ <load...>`, so the reply carries a ready-made Max message:
 #   {"load": ["replace", "/Users/.../public/slices/<voice>/<file>.wav"], "label": "Artist - Title ..."}
-# When there is nothing to load, the reply has only a label saying why.
+# When there is nothing to load, the reply has only a label saying why. `keep` adds
+#   "reveal": "<Mac path of the kept file>"
 class Slice
   KEEP_PER_VOICE = 50
 
@@ -13,6 +14,7 @@ class Slice
   class_attribute :root, default: SLICE_DIR
   class_attribute :host_root, default: HOST_SLICE_DIR
   class_attribute :keep_root, default: KEEP_DIR
+  class_attribute :host_keep_root, default: HOST_KEEP_DIR
 
   attr_reader :voice, :audition
 
@@ -43,16 +45,19 @@ class Slice
     path
   end
 
-  # Copies the slice into keep_root with a readable name. Returns the label for Max.
+  # Copies the slice into keep_root with a readable name. Returns the reply for Max: a label,
+  # plus `reveal`, the kept file's Mac path, which the device shows in Finder.
   def keep
-    return "no slice yet: press random" unless audition&.track
-    return "KEEP_DIR is not set" if keep_root.blank?
+    return Slice.message("no slice yet: press random") unless audition&.track
+    return Slice.message("KEEP_DIR is not set") if keep_root.blank?
 
     render
     FileUtils.mkdir_p(keep_root)
     name = "#{sanitize(track_name)} #{format('%.3f', start_seconds)}s.wav"
     FileUtils.cp(path, File.join(keep_root, name))
-    "kept: #{name}"
+    reply = { label: "kept: #{name}" }
+    reply[:reveal] = File.join(host_keep_root, name) if host_keep_root.present?
+    reply
   end
 
   # The file name changes whenever the window does, so Max always reads a fresh file.

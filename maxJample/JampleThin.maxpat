@@ -977,7 +977,11 @@
        "parameter_type": 0,
        "parameter_mmax": 1000000000.0,
        "parameter_modmode": 3,
-       "parameter_invisible": 1
+       "parameter_invisible": 1,
+       "parameter_initial": [
+        0.0
+       ],
+       "parameter_initial_enable": 1
       }
      }
     }
@@ -1098,8 +1102,9 @@
      "id": "obj-41",
      "maxclass": "newobj",
      "numinlets": 1,
-     "numoutlets": 3,
+     "numoutlets": 4,
      "outlettype": [
+      "",
       "",
       "",
       ""
@@ -1107,10 +1112,10 @@
      "patching_rect": [
       40.0,
       360.0,
-      182.0,
+      238.0,
       22.0
      ],
-     "text": "dict.unpack load: label:"
+     "text": "dict.unpack load: label: reveal:"
     }
    },
    {
@@ -1176,6 +1181,48 @@
    {
     "box": {
      "id": "obj-45",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      260.0,
+      360.0,
+      168.0,
+      22.0
+     ],
+     "text": "prepend show_in_finder"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-46",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 2,
+     "outlettype": [
+      "",
+      ""
+     ],
+     "patching_rect": [
+      260.0,
+      400.0,
+      220.0,
+      22.0
+     ],
+     "text": "node.script jample_reveal.js @autostart 1",
+     "saved_object_attributes": {
+      "autostart": 1,
+      "defer": 0,
+      "watch": 0
+     }
+    }
+   },
+   {
+    "box": {
+     "id": "obj-47",
      "maxclass": "waveform~",
      "numinlets": 5,
      "numoutlets": 6,
@@ -1205,7 +1252,7 @@
    },
    {
     "box": {
-     "id": "obj-46",
+     "id": "obj-48",
      "maxclass": "newobj",
      "numinlets": 1,
      "numoutlets": 3,
@@ -1225,7 +1272,7 @@
    },
    {
     "box": {
-     "id": "obj-47",
+     "id": "obj-49",
      "maxclass": "newobj",
      "numinlets": 2,
      "numoutlets": 2,
@@ -1244,7 +1291,7 @@
    },
    {
     "box": {
-     "id": "obj-48",
+     "id": "obj-50",
      "maxclass": "newobj",
      "numinlets": 2,
      "numoutlets": 2,
@@ -1263,7 +1310,7 @@
    },
    {
     "box": {
-     "id": "obj-49",
+     "id": "obj-51",
      "maxclass": "message",
      "numinlets": 2,
      "numoutlets": 1,
@@ -1281,7 +1328,7 @@
    },
    {
     "box": {
-     "id": "obj-50",
+     "id": "obj-52",
      "maxclass": "message",
      "numinlets": 2,
      "numoutlets": 1,
@@ -1299,7 +1346,7 @@
    },
    {
     "box": {
-     "id": "obj-51",
+     "id": "obj-53",
      "maxclass": "newobj",
      "numinlets": 1,
      "numoutlets": 3,
@@ -1319,7 +1366,7 @@
    },
    {
     "box": {
-     "id": "obj-52",
+     "id": "obj-54",
      "maxclass": "newobj",
      "numinlets": 2,
      "numoutlets": 2,
@@ -1761,11 +1808,11 @@
    {
     "patchline": {
      "source": [
-      "obj-46",
-      0
+      "obj-41",
+      2
      ],
      "destination": [
-      "obj-47",
+      "obj-45",
       0
      ]
     }
@@ -1773,31 +1820,19 @@
    {
     "patchline": {
      "source": [
-      "obj-46",
-      1
+      "obj-45",
+      0
      ],
      "destination": [
-      "obj-47",
-      1
+      "obj-46",
+      0
      ]
     }
    },
    {
     "patchline": {
      "source": [
-      "obj-46",
-      1
-     ],
-     "destination": [
       "obj-48",
-      0
-     ]
-    }
-   },
-   {
-    "patchline": {
-     "source": [
-      "obj-47",
       0
      ],
      "destination": [
@@ -1810,7 +1845,19 @@
     "patchline": {
      "source": [
       "obj-48",
-      0
+      1
+     ],
+     "destination": [
+      "obj-49",
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-48",
+      1
      ],
      "destination": [
       "obj-50",
@@ -1837,7 +1884,7 @@
       0
      ],
      "destination": [
-      "obj-51",
+      "obj-52",
       0
      ]
     }
@@ -1849,7 +1896,7 @@
       0
      ],
      "destination": [
-      "obj-52",
+      "obj-53",
       0
      ]
     }
@@ -1857,11 +1904,35 @@
    {
     "patchline": {
      "source": [
-      "obj-51",
+      "obj-52",
+      0
+     ],
+     "destination": [
+      "obj-53",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-53",
+      0
+     ],
+     "destination": [
+      "obj-54",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-53",
       1
      ],
      "destination": [
-      "obj-52",
+      "obj-54",
       1
      ]
     }
@@ -1925,7 +1996,14 @@
    ],
    "inherited_shortname": 1
   },
-  "dependency_cache": [],
+  "dependency_cache": [
+   {
+    "name": "jample_reveal.js",
+    "bootpath": "/Users/kark/Documents/jample/maxJample",
+    "type": "TEXT",
+    "implicit": 1
+   }
+  ],
   "latency": 0,
   "is_mpe": 0,
   "minimum_live_version": "",

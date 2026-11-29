@@ -11,6 +11,7 @@ class M4lControllerTest < ActionDispatch::IntegrationTest
     Slice.root = @root
     Slice.host_root = HOST
     Slice.keep_root = @keep
+    Slice.host_keep_root = "/Users/someone/Music/jample_slices"
 
     # 30 onsets, one every 0.5 s from 10 s, so windows are easy to check.
     @onsets = (0...30).map { |i| format("%.6f", 10 + i * 0.5) }
@@ -23,6 +24,7 @@ class M4lControllerTest < ActionDispatch::IntegrationTest
     Slice.root = SLICE_DIR
     Slice.host_root = HOST_SLICE_DIR
     Slice.keep_root = KEEP_DIR
+    Slice.host_keep_root = HOST_KEEP_DIR
     FileUtils.rm_rf([@root, @keep])
   end
 
@@ -136,6 +138,13 @@ class M4lControllerTest < ActionDispatch::IntegrationTest
     name = reply["label"].delete_prefix("kept: ")
     assert_match(/\ABoards of Canada - Magic Window \d+\.\d{3}s\.wav\z/, name)
     assert File.size?(File.join(@keep, name))
+    assert_equal "/Users/someone/Music/jample_slices/#{name}", reply["reveal"]
+  end
+
+  test "keep with nothing loaded explains instead of revealing" do
+    reply = m4l("keep")
+    assert_nil reply["reveal"]
+    assert_match(/press random/, reply["label"])
   end
 
   test "unknown commands get a label, not an error" do
