@@ -10,6 +10,9 @@ What it does:
 - On first run, asks for the music folder (File > Choose Music Folder…, ⌘O, any time later).
   The choice is written to `JAMPLE_MUSIC_DIR` in the env file, the stack is restarted with it,
   and an import runs. Progress shows under the window title.
+- File > Choose Kept Slices Folder… picks where the Keep button saves slices (WAV). It's written
+  to `JAMPLE_KEEP_DIR` and the stack restarts so the folder is mounted at `/keep`. The default
+  is `~/Music/jample_slices`. File > Show Kept Slices in Finder opens it.
 - Runs `docker compose up -d`, shows "Starting Jample…" until the server answers, then the UI.
 - File > Import New Music (⌘I) picks up new tracks. Quitting during an import asks first;
   tracks already imported are kept.

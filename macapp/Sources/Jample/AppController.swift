@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 /// Owns the window and the stack's lifecycle: check Docker, start the compose stack, wait for the
-/// server, show the web UI; pick the music folder; import; stop the stack on quit.
+/// server, show the web UI; pick the music and kept-slices folders; import; stop the stack on quit.
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     enum Phase { case idle, starting, running, stopping }
@@ -227,6 +227,45 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         boot(importAfter: true)
     }
 
+    // MARK: - Kept slices folder
+
+    @objc func chooseKeepFolder(_ sender: Any?) {
+        guard phase != .starting, phase != .stopping else { return }
+        let panel = NSOpenPanel()
+        panel.title = "Choose Kept Slices Folder"
+        panel.message = "When you press Keep, Jample saves the slice as a WAV file in this folder."
+        panel.prompt = "Use This Folder"
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = true
+        let current = StackConfig.load().keepDir
+        try? FileManager.default.createDirectory(atPath: current, withIntermediateDirectories: true)
+        panel.directoryURL = URL(fileURLWithPath: current)
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = panel.url else { return }
+            self?.setKeepFolder(url.path)
+        }
+    }
+
+    /// Writes JAMPLE_KEEP_DIR and restarts the stack so the new folder is mounted at /keep.
+    private func setKeepFolder(_ path: String) {
+        guard path != StackConfig.load().keepDir else { return }
+        do {
+            try EnvFile(url: Paths.envFile).set("JAMPLE_KEEP_DIR", to: path)
+        } catch {
+            return fail("Couldn't save your settings", detail: error.localizedDescription)
+        }
+        stopImport()
+        boot()
+    }
+
+    @objc func revealKeepFolder(_ sender: Any?) {
+        let dir = StackConfig.load().keepDir
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(URL(fileURLWithPath: dir, isDirectory: true))
+    }
+
     @objc func importMusic(_ sender: Any?) { startImport() }
 
     private func startImport() {
@@ -294,7 +333,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
-        case #selector(chooseMusicFolder(_:)): return phase != .starting && phase != .stopping
+        case #selector(chooseMusicFolder(_:)), #selector(chooseKeepFolder(_:)):
+            return phase != .starting && phase != .stopping
         case #selector(importMusic(_:)): return phase == .running && importCommand == nil
         case #selector(openInBrowser(_:)): return phase == .running
         case #selector(showServerLog(_:)): return stack != nil && stackStarted
@@ -363,6 +403,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let file = NSMenu(title: "File")
         file.addItem(withTitle: "Choose Music Folder…", action: #selector(chooseMusicFolder(_:)), keyEquivalent: "o")
         file.addItem(withTitle: "Import New Music", action: #selector(importMusic(_:)), keyEquivalent: "i")
+        file.addItem(.separator())
+        file.addItem(withTitle: "Choose Kept Slices Folder…", action: #selector(chooseKeepFolder(_:)), keyEquivalent: "")
+        file.addItem(withTitle: "Show Kept Slices in Finder", action: #selector(revealKeepFolder(_:)), keyEquivalent: "")
         file.addItem(.separator())
         file.addItem(withTitle: "Open in Browser", action: #selector(openInBrowser(_:)), keyEquivalent: "")
         file.addItem(withTitle: "Show Server Log", action: #selector(showServerLog(_:)), keyEquivalent: "")

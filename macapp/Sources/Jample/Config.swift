@@ -19,7 +19,7 @@ enum Paths {
 }
 
 /// The release stack's env file (same keys as release/jample.env.example). The app reads and
-/// writes JAMPLE_MUSIC_DIR; the other keys are left as the user set them. JAMPLE_PROJECT is the
+/// writes JAMPLE_MUSIC_DIR and JAMPLE_KEEP_DIR; the other keys are left as the user set them. JAMPLE_PROJECT is the
 /// app's own key: the compose project name, so a test copy can run beside a real one.
 struct EnvFile {
     let url: URL
@@ -113,11 +113,11 @@ struct StackConfig {
     var port: Int { Int(values["JAMPLE_PORT"] ?? "") ?? 3000 }
     var project: String { value("JAMPLE_PROJECT") ?? "jample" }
     var image: String { "\(value("JAMPLE_IMAGE") ?? "jample-web"):\(value("JAMPLE_VERSION") ?? "latest")" }
+    /// Where Keep saves slices (mounted at /keep). Same default as release/compose.yml.
+    var keepDir: String { value("JAMPLE_KEEP_DIR") ?? "\(NSHomeDirectory())/Music/jample_slices" }
     /// Folders the stack bind-mounts read-write; created up front so they belong to the user.
     var writableDirs: [String] {
-        let home = NSHomeDirectory()
-        return [value("JAMPLE_SLICES_DIR") ?? "\(home)/Music/Jample/slices",
-                value("JAMPLE_KEEP_DIR") ?? "\(home)/Music/jample_slices"]
+        [value("JAMPLE_SLICES_DIR") ?? "\(NSHomeDirectory())/Music/Jample/slices", keepDir]
     }
     var url: URL { URL(string: "http://127.0.0.1:\(port)/")! }
 }
