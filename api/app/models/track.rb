@@ -59,7 +59,7 @@ class Track  < ApplicationRecord
           track.save
           track.mp3_data
           track.detect_onset
-          # track.detect_beat
+          track.detect_tempo
           track.save
 
         else
@@ -93,6 +93,7 @@ class Track  < ApplicationRecord
     `#{convert_command}`
     track.path_and_file = new_file
     track.detect_onset
+    track.detect_tempo
     track.mp3_data
     track.save
     return track
@@ -117,25 +118,103 @@ class Track  < ApplicationRecord
     save
   end
 
-  def detect_beat
-    return unless onset_times_beat_mode.blank?
+  # Tempos outside this range are folded by octaves into it (see Track.bpm_from_beats).
+  BPM_RANGE = (70.0...180.0)
+  MIN_BEATS_FOR_BPM = 8
+  # Below this aubio's beat grid is a guess: on audio with no pulse at all it still returns
+  # beats at a default tempo near 120 BPM, with confidence near 0 (0.04 on the ambient fixture).
+  # Real mixes with a clear beat often score only 0.1-0.2, so this only catches the extreme case.
+  MIN_TEMPO_CONFIDENCE = 0.07
+  # Free-time music (rubato, free jazz, ambient) gives a beat grid whose local tempo drifts.
+  # bpm_from_beats measures the tempo in windows of TEMPO_WINDOW gaps and returns nil when
+  # their coefficient of variation is above this. On the sample library, steady songs were
+  # under 0.1 and free-time takes 0.15-0.3.
+  MAX_TEMPO_DRIFT = 0.15
+  TEMPO_WINDOW = 16
+  TEMPO_SCRIPT = Rails.root.join("script", "aubio_tempo.py").to_s
+  # A second guard for the same case: with no clear pulse the gaps between beats wander. Below
+  # this share of gaps agreeing with the median, bpm_from_beats returns nil.
+  MIN_STEADY_FRACTION = 0.5
 
-    output = run_aubio("aubio", "beat", "-i", path_and_file.to_s)
-    self.onset_times_beat_mode = output ? output.split("\n") : []
-    self.onset_count_beat_mode = output ? onset_times_beat_mode.size : nil
+  # Runs aubio's beat tracker (script/aubio_tempo.py, the same tracker as aubiotrack) and stores
+  # the beat times, aubio's confidence and the tempo the beats imply.
+  # beat_times is nil until the track has been analysed, and [] when the analysis failed.
+  # bpm is nil when the analysis failed, found too few beats, or wasn't confident.
+  def detect_tempo
+    return unless beat_times.nil?
+
+    result = parse_tempo_output(run_aubio("python3", TEMPO_SCRIPT, path_and_file.to_s, label: "aubio_tempo"))
+    self.beat_times = result ? result["beats"] : []
+    self.tempo_confidence = result&.dig("confidence")
+    self.bpm = Track.bpm_from_beats(beat_times) if confident_tempo?
     save
+  end
+
+  def confident_tempo?
+    tempo_confidence.to_f >= MIN_TEMPO_CONFIDENCE
+  end
+
+  # The tempo implied by a list of beat times (seconds, as strings or numbers), or nil.
+  # Uses the mean of the gaps between beats, keeping only gaps within 10% of the median so a
+  # missed or doubled beat doesn't skew it. aubio sometimes locks on to half or double the real
+  # tempo, so the result is folded by octaves into BPM_RANGE; that fixes 60-for-120 but can't
+  # tell a real 174 from a detected 87. Returns nil when the beats are too irregular to trust
+  # (see MIN_STEADY_FRACTION) or the tempo drifts (see MAX_TEMPO_DRIFT).
+  def self.bpm_from_beats(times)
+    times = times.map(&:to_f)
+    return nil if times.size < MIN_BEATS_FOR_BPM
+
+    gaps = times.each_cons(2).map { |a, b| b - a }.select(&:positive?)
+    return nil if gaps.empty?
+
+    median = gaps.sort[gaps.size / 2]
+    steady = gaps.select { |g| (g - median).abs <= median * 0.1 }
+    return nil if steady.size < gaps.size * MIN_STEADY_FRACTION
+
+    return nil if tempo_drift(gaps) > MAX_TEMPO_DRIFT
+
+    fold_bpm(60.0 / (steady.sum / steady.size)).round(1)
+  end
+
+  # How much the local tempo wanders: the coefficient of variation of the tempo in consecutive
+  # windows of TEMPO_WINDOW gaps. Each window is folded into BPM_RANGE first, so a tracker that
+  # flips between a tempo and its double partway through a song doesn't count as drift.
+  # 0 when there are fewer than two windows.
+  def self.tempo_drift(gaps)
+    windows = gaps.each_slice(TEMPO_WINDOW).select { |w| w.size == TEMPO_WINDOW }
+    return 0.0 if windows.size < 2
+
+    tempos = windows.map { |w| fold_bpm(60.0 / w.sort[w.size / 2]) }
+    mean = tempos.sum / tempos.size
+    Math.sqrt(tempos.sum { |t| (t - mean)**2 } / tempos.size) / mean
+  end
+
+  def self.fold_bpm(bpm)
+    bpm *= 2 while bpm < BPM_RANGE.begin
+    bpm /= 2 while bpm >= BPM_RANGE.end
+    bpm
   end
 
   # Runs an aubio command without a shell, so paths with $, ` or " pass through untouched.
   # Returns stdout, or nil (and logs the error) if the command fails.
-  def run_aubio(*argv)
+  # label names the tool in the log (defaults to the command).
+  def run_aubio(*argv, label: argv.first)
     out, err, status = Open3.capture3(*argv)
     return out if status.success?
 
-    Rails.logger.error("#{argv.first} failed for #{path_and_file}: #{err.lines.last&.strip}")
+    Rails.logger.error("#{label} failed for #{path_and_file}: #{err.lines.last&.strip}")
     nil
   rescue SystemCallError => e
-    Rails.logger.error("#{argv.first} failed for #{path_and_file}: #{e.message}")
+    Rails.logger.error("#{label} failed for #{path_and_file}: #{e.message}")
+    nil
+  end
+
+  def parse_tempo_output(output)
+    return nil unless output
+
+    JSON.parse(output)
+  rescue JSON::ParserError => e
+    Rails.logger.error("aubio_tempo returned bad output for #{path_and_file}: #{e.message}")
     nil
   end
 

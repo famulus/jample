@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_10_31_182043) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "hstore"
   enable_extension "pg_catalog.plpgsql"
@@ -68,6 +68,10 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_31_182043) do
     t.string "year"
     t.string "youtube_url"
     t.boolean "{:null=>false, :default=>false}"
+    t.decimal "bpm", precision: 5, scale: 1
+    t.text "beat_times", array: true
+    t.float "tempo_confidence"
+    t.index ["bpm"], name: "index_tracks_on_bpm"
     t.index ["file_contents_hash"], name: "index_tracks_on_file_contents_hash"
     t.index ["path_and_file"], name: "index_tracks_on_path_and_file"
     t.index ["track_missing"], name: "index_tracks_on_track_missing"
