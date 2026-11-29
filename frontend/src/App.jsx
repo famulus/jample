@@ -3,7 +3,7 @@ import './App.css';
 import axios from 'axios';
 import { API } from './api.js';
 import { debounce } from "debounce";
-import LastImported from './LastImported.jsx';
+// import LastImported from './LastImported.jsx';  // Last Imported section is commented out below
 import DragAndDropWindow from './DragAndDropWindow';
 import FilteredTracks from './FilteredTracks';
 import YouTubeImport from './YouTubeImport';
@@ -111,10 +111,12 @@ class App extends React.Component {
             onDeleted={ () => this.searchAPI() }
            />
 
+          {/* Last Imported section, hidden for now (kept for possible later use).
           <LastImported
             parentState={this.state}
             updateFilterFromChild={   (arg)=>{this.updateFilterFromChild(arg)}  }
            />
+          */}
 
           <YouTubeImport
             parentState={this.state}
