@@ -91,11 +91,6 @@ class App extends React.Component {
     this.props.transition('requesting')
   }
 
-  updateFilter(e){
-    this.setstate({filter: e })
-    this.props.transition('requesting')
-  }
-
   formatTracks(tracks){
     const displayTracks = tracks.map( item  => {
       if ((item.title !== null) && (item.artist !== null)) {

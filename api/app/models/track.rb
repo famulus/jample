@@ -44,44 +44,29 @@ class Track  < ApplicationRecord
   end
 
   def self.import_tracks
-    track_list_string = ''
-    # track_list_string = `mdfind -name \.mp3`
-    # track_list_string = `find ~/  -name *.mp3`
-    # if system("mount|grep /BIG_GUY").present?
-    if true
-      track_list_string += `find #{MUSIC_DIR}  -name *.mp3`
-    else
-      raise "Main song harddrive missing"
-    end
-    # debugger
-    track_list__wav_string = ''# `find ~/  -name *.wav`
-    tracks_array = track_list_string.split("\n")
-    tracks_array =  tracks_array + track_list__wav_string.split("\n")
+    # Same set as `find MUSIC_DIR -name *.mp3`: case-sensitive (Linux), but Dir.glob also skips
+    # dotfiles and hidden folders (e.g. macOS "._" resource forks). `base:` keeps glob
+    # characters in MUSIC_DIR itself from being interpreted.
+    raise "MUSIC_DIR is not set" if MUSIC_DIR.blank?
+    tracks_array = Dir.glob("**/*.mp3", base: MUSIC_DIR).map { |relative| File.join(MUSIC_DIR, relative) }
 
     database_tracks  = Track.pluck :path_and_file
 
     new_tracks = ( tracks_array - database_tracks )
 
-    # puts tracks_array
     puts "#{tracks_array.size} tracks to check"
-    # remove Track records when there is no underlying file
-    # missing_files = Track.nin(path_and_file: tracks_array)
-    # missing_files.each  do |missing_file|
-    #   missing_file.track_missing = true
-    #   missing_file.save
-    #   puts "Deleted #{missing_file}"
-    # end
 
     new_tracks.each do |track_path|
       begin
         next if track_path.include?('pure_data/tmp/patch') # don't ingest the temporary files
-        pn = Pathname.new(track_path)
-        unless pn.exist?
-          debugger
+        unless File.exist?(track_path)
+          message = "Skipping #{track_path}: file disappeared during import"
+          puts message
+          Rails.logger.warn(message)
+          next
         end
         file_contents_hash = Digest::MD5.file(track_path).hexdigest # hash the file contents, like a fingerprint
 
-        # debugger
         track = Track.where(file_contents_hash: file_contents_hash).first_or_initialize
         if track.new_record?
           puts "track_path:#{track_path.to_s}"
@@ -93,7 +78,6 @@ class Track  < ApplicationRecord
           track.save
 
         else
-          # debugger
           puts "re-attaching:#{track_path}"
           track.path_and_file = track_path
           track.track_missing = false

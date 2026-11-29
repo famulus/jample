@@ -1,5 +1,5 @@
-include TimeHelpers
 class Voice   < ApplicationRecord
+  include TimeHelpers
 
 
   DURATION_IN_SLICES = 20

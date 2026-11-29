@@ -50,7 +50,7 @@ class M4lController < ApplicationController
   end
 
   # With no filter set, every track (Voice#random_audition! keeps those with enough onsets).
-  # Not get_current_filter_set: it plucks and prints every id in the library, and its
+  # Not get_current_filter_set: it plucks every id in the library, and its
   # omit_empty_onsets compares every onset array; together about 0.3 s per press.
   def filter_track_ids
     return Track.select(:id) if CurrentPatch.last&.subset_search_string.blank?
