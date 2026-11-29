@@ -34,9 +34,33 @@ The app bundles a copy of `release/compose.yml`; rebuild after changing it. It n
 File > Show Settings File in Finder opens it. File > Show Server Log saves the last 500 lines of
 the server log next to it.
 
+## Dev stack vs. Jample.app
+
+The development stack (`bin/dc`, `api/docker-compose.yml`, project `api`) and Jample.app's
+release stack (project `jample`) are separate: each has its own database, so switching between
+them loses nothing. But both serve on port 3000, and the Max for Live device only talks to
+port 3000, so only one can have it at a time. If the other one is running, the app shows
+"Port 3000 is already in use".
+
+Taking turns (the Max device follows whichever is running):
+
+```bash
+bin/dc stop       # then open Jample.app
+```
+
+Quit Jample.app (that stops its stack), then `bin/dc up -d` to go back to dev.
+
+Running both at once: add `JAMPLE_PORT=3001` to the app's settings file (File > Show Settings
+File in Finder) and click Try Again. Dev keeps 3000 and the Max device; the app's UI works on
+3001 but Max won't reach it.
+
+The app's database starts empty; its import (⌘I, or automatic after choosing a folder) reads
+the whole music folder at about half a second per track.
+
 ## Testing beside the development stack
 
-The dev stack holds port 3000, so give a test copy its own settings folder, port and project:
+To test a build without touching your real app settings, give it its own settings folder, port
+and project:
 
 ```bash
 mkdir -p /tmp/jample-app-test
