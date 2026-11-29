@@ -39,7 +39,7 @@ the server log next to it.
 
 ## Dev stack vs. Jample.app
 
-The development stack (`bin/dc`, `api/docker-compose.yml`, project `api`) and Jample.app's
+The development stack (`bin/dc`, `compose.yml` at the repo root, project `api`) and Jample.app's
 release stack (project `jample`) are separate: each has its own database, so switching between
 them loses nothing. But both serve on port 3000, and the Max for Live device only talks to
 port 3000, so only one can have it at a time. If the other one is running, the app shows

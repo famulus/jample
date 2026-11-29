@@ -13,8 +13,5 @@ public/patch
 test
 vendor
 node_modules
-frontend/node_modules
-frontend/dist
 Dockerfile
-docker-compose.yml
 .DS_Store

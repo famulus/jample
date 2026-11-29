@@ -5,17 +5,19 @@
 # Vite dev server at boot. The development image is ./Dockerfile; this one is for
 # release/compose.yml. Build it with bin/build-release from the repo root.
 #
-# Build context is api/. Files kept out of the image are listed in Dockerfile.release.dockerignore
-# (notably .env, which holds the developer's credentials).
+# Build context is api/, plus the React source as a named context `frontend` (the repo's
+# frontend/ folder; bin/build-release passes --build-context frontend=frontend). Files kept out
+# of the image are listed in Dockerfile.release.dockerignore (notably .env, which holds the
+# developer's credentials) and frontend/.dockerignore.
 
 ARG RUBY_VERSION=3.4.7
 
 # --- 1. Build the React UI into static files -------------------------------------------------
-FROM node:20-alpine AS frontend
+FROM node:20-alpine AS ui
 WORKDIR /src
-COPY frontend/package.json frontend/package-lock.json ./
+COPY --from=frontend package.json package-lock.json ./
 RUN npm ci
-COPY frontend/ ./
+COPY --from=frontend . ./
 # Empty API base: the built UI calls the Rails server that served it (see frontend/src/api.js).
 ENV VITE_JAMPLE_API=""
 RUN npm run build
@@ -42,8 +44,7 @@ COPY Gemfile Gemfile.lock ./
 RUN bundle install \
  && rm -rf ~/.bundle "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git
 COPY . .
-RUN rm -rf frontend \
- && bundle exec bootsnap precompile app/ lib/
+RUN bundle exec bootsnap precompile app/ lib/
 
 # --- 4. Final image ---------------------------------------------------------------------------
 FROM base
@@ -56,7 +57,7 @@ RUN groupadd --system --gid 1000 jample \
  && useradd --system --uid 1000 --gid 1000 --create-home --shell /bin/bash jample
 COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --from=build --chown=jample:jample /app /app
-COPY --from=frontend --chown=jample:jample /src/dist/ /app/public/
+COPY --from=ui --chown=jample:jample /src/dist/ /app/public/
 RUN mkdir -p /app/tmp /app/log /app/storage /app/public/slices \
  && chown -R jample:jample /app/tmp /app/log /app/storage /app/public/slices
 

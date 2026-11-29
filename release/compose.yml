@@ -6,7 +6,7 @@
 #   docker compose --env-file jample.env exec web bin/rails import_tracks   # first import
 #   docker compose --env-file jample.env down                              # stop (data is kept)
 #
-# Developers keep using api/docker-compose.yml. The two stacks have separate databases.
+# Developers keep using compose.yml at the repo root (via bin/dc). The two stacks have separate databases.
 
 name: jample
 

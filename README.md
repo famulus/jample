@@ -32,10 +32,11 @@ Everything runs in Docker; nothing is installed on the Mac except Docker Desktop
 | Service | What | Port |
 |---|---|---|
 | `web` | Rails 8.1 API (Ruby 3.4.7), source bind-mounted from `api/` | `3000` |
-| `frontend` | React 18 + Vite UI, from `api/frontend/` | `5173` |
+| `frontend` | React 18 + Vite UI, from `frontend/` | `5173` |
 | `db` | PostgreSQL 16 | (internal) |
 
-`bin/dc` wraps `docker compose` for this stack from anywhere in the repo:
+`compose.yml` at the repo root defines the stack (project name `api`). Use `bin/dc`, which runs
+`docker compose --env-file api/.env` from the repo root, from anywhere in the repo:
 
 ```bash
 bin/dc up -d                     # start db, web and frontend
@@ -58,7 +59,7 @@ source of truth for the schema.
 
 ## 🎛️ Thin Max for Live device (JampleThin)
 
-`maxJample/JampleThin.amxd` is the Max for Live instrument, and it holds no logic. Rails picks the
+`m4l/JampleThin.amxd` is the Max for Live instrument, and it holds no logic. Rails picks the
 slice, cuts it to a WAV with ffmpeg (3 ms fades, source sample rate kept), and replies with a message Max
 passes straight to `buffer~`.
 
@@ -68,13 +69,13 @@ passes straight to `buffer~`.
 - The reply is `{"load": ["replace", "<path>.wav"], "label": "Artist - Title | onsets 40-60"}`, or just a
   `label` when there is nothing new to load.
 - Slices are written to `api/public/slices/<voice id>/` (gitignored, newest 50 kept per device). `api/` is
-  bind-mounted, so the Mac sees them right away. `HOST_APP_DIR` (the Mac path of `api/`) defaults to the
-  folder compose runs from, and can be overridden in `.env`.
+  bind-mounted, so the Mac sees them right away. `HOST_APP_DIR` (the Mac path of `api/`) defaults to
+  `api/` under the folder compose runs from, and can be overridden in `api/.env`.
 - `keep` copies the slice to `~/Music/jample_slices` (mounted at `/jample_slices` in the `web` container) and
-  replies with `reveal`, the file's Mac path. `maxJample/jample_reveal.js` (node.script, Max's built-in Node)
+  replies with `reveal`, the file's Mac path. `m4l/jample_reveal.js` (node.script, Max's built-in Node)
   shows it in Finder; keep it in the same folder as the `.amxd`.
-- The device is generated: edit `maxJample/build_device.py` and run
-  `python3 maxJample/build_device.py`. Don't edit the `.amxd` or `.maxpat` by hand.
+- The device is generated: edit `m4l/build_device.py` and run
+  `python3 m4l/build_device.py`. Don't edit the `.amxd` or `.maxpat` by hand.
 - The voice id is stored with the Live set; a new device picks a random one.
 
 ---
@@ -131,8 +132,9 @@ bin/build-release            # tags jample-web:latest and jample-web:<git commit
 bin/build-release 0.1.0      # or tag an explicit version
 ```
 
-This builds `api/Dockerfile.release`. `api/Dockerfile.release.dockerignore` keeps `api/.env`
-and local data out of the image. Code-only rebuilds reuse the cached gem and npm layers; a
+This builds `api/Dockerfile.release` with `api/` as the context and `frontend/` as a second,
+named context for the UI. `api/Dockerfile.release.dockerignore` keeps `api/.env` and local data
+out of the image. Code-only rebuilds reuse the cached gem and npm layers; a
 `Gemfile` or `package.json` change takes longer.
 
 ### 2. Run or update the release stack

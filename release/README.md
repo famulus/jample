@@ -6,7 +6,7 @@ containers from prebuilt images, Postgres and the Jample server (Rails API plus 
 ## Requirements
 
 - An Apple Silicon Mac with Docker Desktop running.
-- Ableton Live with Max for Live, and the JampleThin device from `maxJample/`.
+- Ableton Live with Max for Live, and the JampleThin device from `m4l/`.
 
 ## First run
 

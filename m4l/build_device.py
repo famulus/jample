@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Generates the thin Jample Max for Live instrument.
 
-    python3 maxJample/build_device.py
+    python3 m4l/build_device.py
 
-writes maxJample/JampleThin.maxpat (readable patcher JSON) and
-maxJample/JampleThin.amxd (the same patcher wrapped as a Live instrument).
+writes m4l/JampleThin.maxpat (readable patcher JSON) and
+m4l/JampleThin.amxd (the same patcher wrapped as a Live instrument).
 
 The device holds no logic. Each button sends one GET to the Rails API:
 

@@ -24,7 +24,8 @@ for arg in "$@"; do
   esac
 done
 
-args=(--file "$ROOT/api/Dockerfile.release" --build-arg "JAMPLE_VERSION=$VERSION"
+# Context is api/; the React source comes in as the named context `frontend`.
+args=(--file "$ROOT/api/Dockerfile.release" --build-context "frontend=$ROOT/frontend" --build-arg "JAMPLE_VERSION=$VERSION"
       --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest")
 if [[ $PUSH == 1 ]]; then
   docker buildx build --platform "$PLATFORMS" "${args[@]}" --push "$ROOT/api"

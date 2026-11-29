@@ -6,14 +6,16 @@
 #   bin/dc frontend npm run build
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT/api"
+cd "$ROOT"
+# compose.yml is at the repo root, but its ${...} variables live in api/.env.
+compose=(docker compose --env-file "$ROOT/api/.env")
 
 case "${1:-}" in
   web|frontend|db)
     svc="$1"; shift
-    exec docker compose exec -T "$svc" "$@"
+    exec "${compose[@]}" exec -T "$svc" "$@"
     ;;
   *)
-    exec docker compose "$@"
+    exec "${compose[@]}" "$@"
     ;;
 esac
