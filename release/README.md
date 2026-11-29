@@ -1,7 +1,8 @@
 # Running Jample from release images
 
-This folder is all a musician needs: no source code, Ruby, Node or build step. It runs two
-containers from prebuilt images, Postgres and the Jample server (Rails API plus the web UI).
+This folder is all a musician needs: no source code, Ruby, Node or build step. It runs one
+container from a prebuilt image: the Jample server (Rails API plus the web UI), which keeps its
+database in a single SQLite file.
 
 ## Requirements
 
@@ -50,8 +51,9 @@ run `up -d` again. Tracks with no clear beat have no BPM and never match.
 - Your music folder is mounted read-only. Jample never changes it.
 - Slices rendered for the device go to `~/Music/Jample/slices` (`JAMPLE_SLICES_DIR`).
 - Slices you Keep go to `~/Music/jample_slices` (`JAMPLE_KEEP_DIR`).
-- The database and the server's secret live in Docker volumes named `jample_db` and
-  `jample_state`. `down` keeps them; `down -v` deletes them and your whole import.
+- The database (`production.sqlite3`) and the server's secret live in the Docker volume
+  `jample_state`. `down` keeps it; `down -v` deletes it and your whole import. To back it up:
+  `docker run --rm -v jample_state:/v:ro -v "$PWD":/out alpine tar czf /out/jample_state.tgz -C /v .`
 
 ## Updating
 
@@ -61,6 +63,28 @@ docker compose --env-file jample.env up -d
 ```
 
 The server applies any database changes when it starts.
+
+### Coming from a version that used Postgres
+
+Versions before the move to SQLite kept the database in a Postgres container, with its data in
+the `jample_db` volume. The new version starts with an empty SQLite database and leaves
+`jample_db` alone. To carry your library over (run these with Jample stopped, from the repo
+root; the export is only read, and Postgres is never changed):
+
+```bash
+# 1. Export the old database (starts a throwaway Postgres on the jample_db volume)
+docker run -d --rm --name jample-release-db -e POSTGRES_PASSWORD=unused \
+  -v jample_db:/var/lib/postgresql/data postgres:16-alpine
+bin/pg-export jample-release-db ~/jample-export jample jample
+docker stop jample-release-db
+
+# 2. Load it into the SQLite file in jample_state
+docker run --rm -v jample_state:/app/storage -v ~/jample-export:/export:ro jample-web:latest \
+  bash -c 'bin/rails db:prepare && bin/rails db:import_postgres_export DIR=/export'
+```
+
+The import checks every table against the export and stops if anything differs. Once Jample
+works with your library, `docker volume rm jample_db` frees the old database's space.
 
 ## For developers: building the image
 

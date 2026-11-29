@@ -132,10 +132,6 @@ GEM
     nio4r (2.7.5)
     nokogiri (1.19.7-aarch64-linux-gnu)
       racc (~> 1.4)
-    pg (1.6.2-aarch64-linux)
-    pg_search (2.3.7)
-      activerecord (>= 6.1)
-      activesupport (>= 6.1)
     pp (0.6.3)
       prettyprint
     prettyprint (0.2.0)
@@ -198,6 +194,7 @@ GEM
       io-console (~> 0.5)
     ruby-mp3info (0.8.10)
     securerandom (0.4.1)
+    sqlite3 (2.10.2-aarch64-linux-gnu)
     stringio (3.1.7)
     thor (1.4.0)
     timeout (0.4.4)
@@ -220,11 +217,10 @@ DEPENDENCIES
   debug
   listen (~> 3.5)
   mp3info
-  pg
-  pg_search
   puma (>= 5.0)
   rack-cors
   rails (~> 8.1.1)
+  sqlite3 (>= 2.1)
 
 RUBY VERSION
    ruby 3.4.7p58

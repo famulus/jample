@@ -32,13 +32,13 @@ ENV RAILS_ENV=production \
     RAILS_SERVE_STATIC_FILES=1 \
     RAILS_LOG_LEVEL=info
 RUN apt-get update -qq && apt-get install -y --no-install-recommends \
-      libpq5 ffmpeg aubio-tools curl \
+      ffmpeg aubio-tools curl \
  && rm -rf /var/lib/apt/lists/*
 
 # --- 3. Install gems (needs compilers, which stay out of the final image) ---------------------
 FROM base AS build
 RUN apt-get update -qq && apt-get install -y --no-install-recommends \
-      build-essential pkg-config libpq-dev libyaml-dev git \
+      build-essential pkg-config libyaml-dev git \
  && rm -rf /var/lib/apt/lists/*
 COPY Gemfile Gemfile.lock ./
 RUN bundle install \

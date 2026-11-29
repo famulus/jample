@@ -1,6 +1,6 @@
 require_relative "boot"
 require "rails"
-# Only the frameworks Jample uses (an API over Postgres); no mailers, jobs, cable or storage.
+# Only the frameworks Jample uses (an API over SQLite); no mailers, jobs, cable or storage.
 require "active_model/railtie"
 require "active_record/railtie"
 require "action_controller/railtie"

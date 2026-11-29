@@ -5,8 +5,8 @@ ruby "3.4.7"
 # Rails 8
 gem "rails", "~> 8.1.1"
 
-# Database: PostgreSQL
-gem "pg"
+# Database: SQLite (one file per environment; see config/database.yml)
+gem "sqlite3", ">= 2.1"
 
 # App/server/runtime
 gem "puma", ">= 5.0"
@@ -18,7 +18,6 @@ gem "bootsnap", require: false
 gem "mp3info"
 gem "rack-cors"
 gem "listen", "~> 3.5"
-gem "pg_search"
 
 group :development, :test do
   gem "debug"   # Ruby’s official debugger

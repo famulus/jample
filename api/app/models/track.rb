@@ -1,12 +1,18 @@
 require "open3"
 
 class Track  < ApplicationRecord
-  include PgSearch::Model
-  pg_search_scope :mp3_search, against: :mp3_tag
+  # Text search over the mp3 tags (a JSON object). Every word must appear, in any order and any
+  # (ASCII) case, as part of a tag: "funk band" matches artist "Funk Band" and "Funky Bandits".
+  # (Under Postgres this was pg_search's full-text search, which matched whole words only.)
+  scope :mp3_search, ->(text) {
+    text.to_s.split.reduce(all) do |scope, word|
+      scope.where("tracks.mp3_tag LIKE ? ESCAPE '\\'", "%#{sanitize_sql_like(word)}%")
+    end
+  }
 
-
-  scope :omit_empty_onsets, -> { 
-    where("onset_times != '{}' ").
+  # onset_times is a JSON array; Rails writes an empty one as '[]'.
+  scope :omit_empty_onsets, -> {
+    where("onset_times != '[]' ").
     # where(track_missing: false)
     where("onset_count > ?", 20).
     where("onset_count IS NOT NULL")

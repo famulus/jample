@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Exports Jample's tables from a running Postgres container to JSON Lines files (one row per
+# line), for `bin/rails db:import_postgres_export` to load into SQLite. Read-only on Postgres.
+#
+#   bin/pg-export <postgres container> <output dir> [user] [database]
+#
+#   bin/dc --profile postgres up -d db               # the old dev database
+#   bin/pg-export api-db-1 ~/jample-backups/2026-11-29/dev/export
+#
+# user and database default to the container's own POSTGRES_USER and POSTGRES_DB, so the dev
+# credentials in api/.env never pass through this script. For the release volume (user and
+# database "jample"), start a throwaway server on it first:
+#   docker run -d --rm --name jample-release-db -e POSTGRES_PASSWORD=unused \
+#     -v jample_db:/var/lib/postgresql/data postgres:16-alpine
+#   bin/pg-export jample-release-db <dir> jample jample
+set -euo pipefail
+
+container="${1:?usage: bin/pg-export <postgres container> <output dir> [user] [database]}"
+out="${2:?usage: bin/pg-export <postgres container> <output dir> [user] [database]}"
+user="${3:-}"
+db="${4:-}"
+mkdir -p "$out"
+
+# Runs one SQL statement in the container, printing one unaligned value per row.
+psql_c() {
+  docker exec -i -e "Q=$1" -e "U=$user" -e "D=$db" "$container" sh -c \
+    'psql -X -v ON_ERROR_STOP=1 -At -U "${U:-$POSTGRES_USER}" -d "${D:-$POSTGRES_DB}" -c "$Q"'
+}
+
+tables=(tracks voices auditions current_patches patch_sets patches filter_history)
+for table in "${tables[@]}"; do
+  if [[ "$(psql_c "SELECT to_regclass('public.$table') IS NOT NULL")" != "t" ]]; then
+    echo "$table: not in this database, skipped"
+    continue
+  fi
+  # row_to_json turns text[] columns into JSON arrays and keeps timestamps at full precision.
+  # hstore has no JSON form of its own, so tracks.mp3_tag is exported again as mp3_tag_json.
+  select="SELECT * FROM $table"
+  [[ $table == tracks ]] && select="SELECT *, hstore_to_json(mp3_tag) AS mp3_tag_json FROM tracks"
+  psql_c "SELECT row_to_json(t) FROM ($select ORDER BY id) t" > "$out/$table.jsonl"
+  echo "$table: $(wc -l < "$out/$table.jsonl" | tr -d ' ') rows"
+done
+psql_c "SELECT version FROM schema_migrations ORDER BY 1" > "$out/schema_migrations.txt"
+echo "Exported to $out"

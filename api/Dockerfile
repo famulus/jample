@@ -4,11 +4,11 @@ FROM ruby:3.4.7
 # Optional: speed up bundler a bit
 ENV BUNDLE_JOBS=4 BUNDLE_RETRY=3
 
-# OS deps: build tools for native gems, Postgres headers, Node (for JS runtime),
-# Python + aubio tools, audio decoders/codecs
+# OS deps: build tools for native gems, the sqlite3 shell (the gem bundles its own SQLite),
+# Node (for JS runtime), Python + aubio tools, audio decoders/codecs
 RUN apt-get update -qq && apt-get install -y --no-install-recommends \
     build-essential pkg-config \
-    libpq-dev postgresql-client \
+    sqlite3 \
     nodejs \
     python3 python3-pip \
     aubio-tools python3-aubio \

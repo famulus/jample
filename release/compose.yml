@@ -7,38 +7,19 @@
 #   docker compose --env-file jample.env down                              # stop (data is kept)
 #
 # Developers keep using compose.yml at the repo root (via bin/dc). The two stacks have separate databases.
+# The database is a SQLite file in the `state` volume (/app/storage/production.sqlite3).
 
 name: jample
 
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: jample
-      POSTGRES_PASSWORD: ${JAMPLE_DB_PASSWORD:-jample}
-      POSTGRES_DB: jample
-    volumes:
-      - db:/var/lib/postgresql/data
-    # No published port: only the web container can reach the database.
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U jample -d jample"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   web:
     image: ${JAMPLE_IMAGE:-jample-web}:${JAMPLE_VERSION:-latest}
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
     # Bound to this Mac only. The Max for Live device calls http://localhost:3000, so keep 3000
     # unless you are testing next to the development stack.
     ports:
       - "127.0.0.1:${JAMPLE_PORT:-3000}:3000"
     environment:
-      DATABASE_URL: postgres://jample:${JAMPLE_DB_PASSWORD:-jample}@db:5432/jample
       # The music library, read-only. MUSIC_DIR is the path inside the container,
       # HOST_MUSIC_DIR the same folder on the Mac.
       MUSIC_DIR: /host_music
@@ -55,9 +36,11 @@ services:
       - ${JAMPLE_MUSIC_DIR:?Set JAMPLE_MUSIC_DIR in jample.env to your music folder}:/host_music:ro
       - ${JAMPLE_SLICES_DIR:-${HOME}/Music/Jample/slices}:/slices
       - ${JAMPLE_KEEP_DIR:-${HOME}/Music/jample_slices}:/keep
-      # secret_key_base and other small state that must survive updates.
+      # The database (a SQLite file, production.sqlite3), secret_key_base and other state that
+      # must survive updates.
       - state:/app/storage
 
 volumes:
-  db:
   state:
+  # Earlier versions ran Postgres in a `db` service with its data in the jample_db volume.
+  # Nothing uses that volume now; release/README.md says how to move its data and remove it.

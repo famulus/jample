@@ -5,7 +5,7 @@ require 'rails/test_help'
 
 # Never run tests against the development database (it holds the real library).
 test_db = ActiveRecord::Base.connection_db_config.database.to_s
-abort "Refusing to run tests against database '#{test_db}'" unless test_db.end_with?("_test")
+abort "Refusing to run tests against database '#{test_db}'" unless File.basename(test_db).start_with?("jample_test")
 
 class ActiveSupport::TestCase
   # Run tests in parallel with specified workers
