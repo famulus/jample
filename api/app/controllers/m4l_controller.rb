@@ -5,6 +5,9 @@
 # Every command replies with Slice#reply: {"load": ["replace", "<Mac path>.wav"], "label": "..."},
 # or just {"label": "..."} when there is nothing new to load. Always HTTP 200, so the device
 # needs no error handling: it passes `load` to buffer~ and `label` to a comment.
+#
+# A device sends "current" once its voice id is settled. A new device (or a duplicate that rolled
+# a new id) has no audition yet, so its first "current" loads a random slice, as if RND was pressed.
 class M4lController < ApplicationController
   NUDGE_MS = 3
 
@@ -31,9 +34,9 @@ class M4lController < ApplicationController
   def run(command, voice)
     case command
     when "random"
-      return Slice.message("no track in the current filter has enough onsets") unless voice.random_audition!(filter_track_ids)
+      return no_usable_track unless voice.random_audition!(filter_track_ids)
     when "current"
-      nil
+      return no_usable_track if voice.current_audition.nil? && !voice.random_audition!(filter_track_ids)
     when "back", "forward"
       return Slice.message("no #{command == 'back' ? 'earlier' : 'later'} audition") unless voice.step_history!(command.to_sym)
     when *WINDOW_MOVES.keys
@@ -47,6 +50,10 @@ class M4lController < ApplicationController
       return Slice.message("unknown command: #{command} (use #{COMMANDS.join(', ')})")
     end
     Slice.new(voice.reload).reply
+  end
+
+  def no_usable_track
+    Slice.message("no track in the current filter has enough onsets")
   end
 
   # With no filter set, every track (Voice#random_audition! keeps those with enough onsets).

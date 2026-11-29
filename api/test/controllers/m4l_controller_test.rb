@@ -72,10 +72,24 @@ class M4lControllerTest < ActionDispatch::IntegrationTest
     assert_match(/enough onsets/, reply["label"])
   end
 
-  test "current replies with the same slice, and explains when there is none" do
-    assert_match(/press random/, m4l("current")["label"])
+  test "current on a new voice loads a random slice" do
+    reply = m4l("current")
+    assert reply["load"].last.start_with?("#{HOST}/#{VOICE}/"), reply["load"].inspect
+    assert File.size?(local_file(reply))
+    assert_equal 1, voice.auditions.count
+  end
+
+  test "current after that replies with the same slice and adds no audition" do
     first = m4l("random")
     assert_equal first, m4l("current")
+    assert_equal 1, voice.auditions.count
+  end
+
+  test "current on a new voice with no usable track explains" do
+    CurrentPatch.last.update!(subset_search_string: make_track("16 I`ve Been Away.mp3", @onsets.first(5)).id)
+    reply = m4l("current")
+    assert_nil reply["load"]
+    assert_match(/enough onsets/, reply["label"])
   end
 
   test "back and forward walk the audition history" do
