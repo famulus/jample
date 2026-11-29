@@ -12,11 +12,14 @@ The device holds no logic. Each button sends one GET to the Rails API:
 
 and the reply is {"load": ["replace", "<path>.wav"], "label": "..."}. `load` goes straight
 into buffer~, `label` into a comment. Keep's reply adds "reveal": "<Mac path>", which
-jample_reveal.js (node.script, keep it next to the .amxd) shows in Finder. Playback is play~ on MIDI notes. See
-api/app/controllers/m4l_controller.rb for the commands.
+jample_reveal.js (node.script, keep it next to the .amxd) shows in Finder.
+Each device in the set gets its own voice id from plain Max objects (no script file, which
+Max in Live may not be able to read next to the .amxd); see "voice id" below.
+Playback is play~ on MIDI notes. See api/app/controllers/m4l_controller.rb for the commands.
 
 Edit this script and re-run it rather than editing the generated files.
 """
+import hashlib
 import json
 import struct
 from pathlib import Path
@@ -98,7 +101,7 @@ for i, (command, label, hint) in enumerate(COMMANDS):
     wire(button, command_msg)
     wire(command_msg, request)
 
-# --- voice id: stored with the Live set; a new device picks a random one -------------------
+# --- voice id: stored with the Live set; unique among the JampleThins in it --------------
 thisdevice = obj("live.thisdevice", 760, 200, 1, 3, ["bang", "int", "int"])
 voice_id = box("newobj", [760, 240, 90, 22], "pattr voice_id", 1, 3, varname="voice_id",
                saved_object_attributes={"parameter_enable": 1, "parameter_mappable": 0},
@@ -110,18 +113,112 @@ voice_id = box("newobj", [760, 240, 90, 22], "pattr voice_id", 1, 3, varname="vo
                    # random-id branch never ran and every device used voice id 0.
                    "parameter_initial": [0.0], "parameter_initial_enable": 1}})
 parameters[voice_id] = ["voice_id", "voice_id", 0]
-is_new = obj("route 0", 760, 280, 2, 2)
-new_id = obj("random 100000000", 760, 320, 2, 1)
-set_id = obj("t b i", 860, 320, 1, 2, ["bang", "int"])
-current = msg("symbol current", 860, 360)
-wire(thisdevice, voice_id)          # bang: output the stored id once the device is loaded
-wire(voice_id, is_new)
-wire(is_new, new_id, 0)             # 0 = never set: make one up and store it
-wire(new_id, voice_id)
-wire(is_new, set_id, 1, 0)          # an id: set it in sprintf (cold), then fetch the current slice
-wire(set_id, request, 1, 1)
+# The API keys everything (current slice, history) by the id, so two devices with one id drive
+# one voice. Live copies the pattr value when a device or track is duplicated, copied or saved
+# as a preset, so a copy loads holding another device's id. To catch that, every device
+# announces the id it is about to use ("claim", with its token: its Live object id) on a global
+# send; a device already using that id answers "taken" with the claimer's token, and the
+# claimer rolls a new one. The first device holding an id keeps it (on opening a set, the first
+# one loaded). A new device holds 0 and always rolls. A new id is stored in the pattr, which
+# echoes it back into the same chain, so it is claimed in turn.
+# The pattr outputs a float (0.00), so `t i` converts it first: the old `route 0` never matched
+# 0.00, the random branch never ran, and every device used voice id 0.
+X, Y = 760, 280
+startup = obj("t b b", X, Y, 1, 2, ["bang", "bang"])
+this_path = obj("live.path this_device", X + 120, Y + 30, 1, 3, ["", "", ""])
+route_id = obj("route id", X + 120, Y + 60, 2, 2)
+token = obj("t i i", X + 120, Y + 90, 1, 2, ["int", "int"])   # this device's token
+to_int = obj("t i", X, Y + 120, 1, 1, ["int"])
+incoming = obj("t i i", X, Y + 150, 1, 2, ["int", "int"])
+still = obj("==", X + 200, Y + 270, 2, 1, ["int"])             # is this id still the latest?
+is_new = obj("sel 0", X, Y + 180, 2, 2, ["bang", ""])
+roll = obj("random 16000000", X - 150, Y + 210, 2, 1, ["int"])
+plus_one = obj("+ 1", X - 150, Y + 240, 2, 1, ["int"])
+# pattr ignores a value sent to it while it is still outputting (the new id is made inside the
+# pattr's own output), so the store waits for the next scheduler tick. Without this, Live
+# showed "stored: 0.00, voice: none": the id was rolled but never stored.
+later = obj("deferlow", X - 150, Y + 270, 1, 1)
+announce = obj("t i i", X + 60, Y + 210, 1, 2, ["int", "int"])
+claim = obj("pack 0 0", X + 140, Y + 240, 2, 1)
+send_claim = obj("s jample_voice_claim", X + 140, Y + 270, 1, 0)
+check = obj("t i i", X + 60, Y + 240, 1, 2, ["int", "int"])
+gate = obj("gate 1 1", X + 60, Y + 300, 2, 1)
+accepted = obj("t i i", X + 60, Y + 330, 1, 2, ["int", "int"])
+set_id = obj("t b i", X + 60, Y + 360, 1, 2, ["bang", "int"])
+current = msg("symbol current", X + 60, Y + 390)
+
+wire(thisdevice, startup)           # the device is loaded
+wire(startup, this_path, 1, 0)      # right first: learn this device's token
+wire(this_path, route_id)
+wire(route_id, token)
+wire(startup, voice_id, 0, 0)       # then output the stored id
+wire(voice_id, to_int)
+wire(to_int, incoming)
+wire(incoming, still, 1, 1)         # remember the latest id to arrive
+wire(incoming, is_new, 0, 0)
+wire(is_new, roll, 0, 0)            # 0 = never set: make one up
+wire(roll, plus_one)
+wire(plus_one, later)
+wire(later, voice_id)               # store it; the pattr echoes it back through this chain
+wire(is_new, announce, 1, 0)        # an id: claim it first...
+wire(announce, claim, 1, 0)
+wire(token, claim, 1, 1)
+wire(claim, send_claim)
+wire(announce, check, 0, 0)         # ...then use it, unless the claim made us roll a new one
+wire(check, still, 1, 0)
+wire(still, gate, 0, 0)
+wire(check, gate, 0, 1)
+wire(gate, accepted)
+wire(set_id, request, 1, 1)         # set it in sprintf (cold), then fetch the current slice
 wire(set_id, current, 0, 0)
 wire(current, request)
+wire(accepted, set_id, 0, 0)
+
+# Answer other devices' claims: X is taken if it is my current id and the claimer isn't me.
+listen = obj("r jample_voice_claim", X + 300, Y, 1, 1)
+unpack = obj("unpack 0 0", X + 300, Y + 30, 1, 2, ["int", "int"])
+conflict = obj("expr ($i1 == $i2) && ($i3 != $i4)", X + 300, Y + 90, 4, 1)
+is_conflict = obj("sel 1", X + 300, Y + 120, 2, 2, ["bang", ""])
+claimer = obj("int", X + 400, Y + 120, 2, 1, ["int"])
+send_taken = obj("s jample_voice_taken", X + 300, Y + 150, 1, 0)
+wire(listen, unpack)
+wire(unpack, conflict, 1, 2)
+wire(unpack, claimer, 1, 1)
+wire(unpack, conflict, 0, 0)
+wire(accepted, conflict, 1, 1)      # my current id
+wire(token, conflict, 0, 3)         # my token
+wire(conflict, is_conflict)
+wire(is_conflict, claimer, 0, 0)
+wire(claimer, send_taken)
+
+# Told my claim is taken: roll a new id.
+taken = obj("r jample_voice_taken", X + 300, Y + 210, 1, 1)
+is_me = obj("==", X + 300, Y + 240, 2, 1, ["int"])
+mine = obj("sel 1", X + 300, Y + 270, 2, 2, ["bang", ""])
+wire(taken, is_me)
+wire(token, is_me, 0, 1)
+wire(is_me, mine)
+# The new id arrives only after the deferlow, so first mark the claimed id as no longer the
+# latest (ids are never 0): the claim's `still` check then drops it instead of using it.
+retract = obj("t b b", X + 300, Y + 300, 1, 2, ["bang", "bang"])
+zero = msg("0", X + 380, Y + 330)
+wire(mine, retract)
+wire(retract, zero, 1, 0)
+wire(zero, still, 0, 1)
+wire(retract, roll, 0, 0)
+# Show the ids on the device, to check by eye that each JampleThin gets its own: "stored" is
+# what the pattr outputs (the js input), "voice" is the id that goes into the request.
+# "voice: none" means the js never handed one out.
+show_stored = obj("prepend set stored:", 760, 400, 1, 1)
+stored_text = box("comment", [760, 440, 160, 18], "stored: none", 1, 0,
+                  present=[4, 140, 168, 16], fontsize=9.0)
+show_voice = obj("prepend set voice:", 940, 400, 1, 1)
+voice_text = box("comment", [940, 440, 160, 18], "voice: none", 1, 0,
+                 present=[176, 140, 168, 16], fontsize=9.0)
+wire(voice_id, show_stored)
+wire(show_stored, stored_text)
+wire(set_id, show_voice, 1, 0)
+wire(show_voice, voice_text)
 
 # --- reply: pass `load` to buffer~ and `label` to the display ------------------------------
 body = obj("dict.unpack body:", 40, 280, 1, 2)
@@ -129,7 +226,12 @@ deserialize = obj("dict.deserialize", 40, 320, 1, 1, ["dictionary"])
 reply = obj("dict.unpack load: label: reveal:", 40, 360, 1, 4)
 buffer = obj("buffer~ ---slice 2", 40, 420, 1, 2, ["float", "bang"])
 show_label = obj("prepend set", 260, 400, 1, 1)
-label = box("comment", [260, 440, 340, 18], "press Rnd", 1, 0, present=[4, 120, 340, 18])
+label = box("comment", [260, 440, 340, 18], "press Rnd", 1, 0, present=[4, 120, 290, 18])
+# Build stamp: the first 4 hex digits of a hash of the generated patcher, filled in below.
+# It changes with every change to the device, so you can see whether Live runs the latest build.
+BUILD_PLACEHOLDER = "build ????"
+box("comment", [620, 440, 80, 18], BUILD_PLACEHOLDER, 1, 0, present=[298, 120, 48, 18],
+    fontsize=9.0, textjustification=2)
 wire(maxurl, body)
 wire(body, deserialize)
 wire(deserialize, reply)
@@ -208,6 +310,10 @@ patcher = {
 }
 
 text = json.dumps(patcher, indent=1)
+# Hashed with the placeholder in place and without this folder's path (dependency_cache), so
+# the stamp depends only on the device itself, not on where it was built.
+build = hashlib.sha1(text.replace(json.dumps(str(HERE))[1:-1], "").encode("utf-8")).hexdigest()[:4]
+text = text.replace(BUILD_PLACEHOLDER, f"build {build}")
 (HERE / "JampleThin.maxpat").write_text(text + "\n")
 
 # .amxd = "ampf" header (instrument: "iiii"), a "meta" chunk, then "ptch" + length + patcher JSON.
@@ -215,4 +321,4 @@ payload = text.encode("utf-8") + b"\n\x00"
 header = b"ampf" + struct.pack("<I", 4) + b"iiii" + b"meta" + struct.pack("<II", 4, 1)
 (HERE / "JampleThin.amxd").write_bytes(header + b"ptch" + struct.pack("<I", len(payload)) + payload)
 
-print(f"{len(boxes)} boxes, {len(lines)} patch cords -> JampleThin.maxpat, JampleThin.amxd")
+print(f"build {build}: {len(boxes)} boxes, {len(lines)} patch cords -> JampleThin.maxpat, JampleThin.amxd")

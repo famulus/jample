@@ -87,6 +87,22 @@ class M4lControllerTest < ActionDispatch::IntegrationTest
     assert_match(/no later/, m4l("forward")["label"])
   end
 
+  # The server side of "each JampleThin keeps its own track": the device bug was two devices
+  # sending the same voice id (see m4l/jample_voice.js); different ids never share state.
+  test "two voices keep their own track and window" do
+    other = make_track("01 Palace [A$AP Rocky].mp3", @onsets, artist: "A$AP Rocky", title: "Palace")
+    first = m4l("random", voice: "111")
+    CurrentPatch.last.update!(subset_search_string: other.id)
+    second = m4l("random", voice: "222")
+    assert_match(/Magic Window/, first["label"])
+    assert_match(/Palace/, second["label"])
+
+    assert_match(/Magic Window/, m4l("shrink", voice: "111")["label"])
+    assert_match(/Magic Window/, m4l("current", voice: "111")["label"])
+    assert_match(/Palace/, m4l("current", voice: "222")["label"])
+    assert_match(/no later/, m4l("forward", voice: "111")["label"])
+  end
+
   test "history survives new auditions (voice_id is no longer nulled)" do
     3.times { m4l("random") }
     assert_equal 3, voice.auditions.count
