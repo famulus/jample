@@ -20,7 +20,9 @@
       "Bash(git log:*)",
       "Bash(git show:*)",
       "Bash(git branch:*)",
-      "Bash(curl -s http://localhost:3000/:*)"
+      "Bash(git:)",
+      "Bash(curl -s http://localhost:3000/:*)",
+      "Bash(bin/dc:)"
     ],
     "ask": [
       "Bash(bin/dc down:*)",
