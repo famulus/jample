@@ -25,20 +25,34 @@ developing Jample.
 
 ---
 
-## Jample API + Frontend
+## Development
 
-A full-stack Dockerized development environment for **Rails 7.1 (API mode)** and **React (Vite)**, backed by **PostgreSQL**.  
-This setup provides hot-reloading for both the Rails API and the React frontend, while remaining production-deployable with minimal changes.
+Everything runs in Docker; nothing is installed on the Mac except Docker Desktop.
 
----
+| Service | What | Port |
+|---|---|---|
+| `web` | Rails 8.1 API (Ruby 3.4.7), source bind-mounted from `api/` | `3000` |
+| `frontend` | React 18 + Vite UI, from `api/frontend/` | `5173` |
+| `db` | PostgreSQL 16 | (internal) |
 
-## 🧱 Project Overview
+`bin/dc` wraps `docker compose` for this stack from anywhere in the repo:
 
-| Service | Description | Port |
-|----------|--------------|------|
-| `web` | Ruby on Rails 7.1 API | `3000` |
-| `frontend` | React + Vite app | `5173` |
-| `db` | PostgreSQL 15 | `5432` |
+```bash
+bin/dc up -d                     # start db, web and frontend
+bin/dc ps                        # what's running
+bin/dc logs --tail 50 web        # Rails log
+bin/dc web bin/rails test        # minitest suite
+bin/dc web bin/rails c           # Rails console (add -it: bin/dc exec -it web bin/rails c)
+bin/dc web bin/rails import_tracks
+bin/dc down                      # stop (keeps the database)
+```
+
+Edits on the Mac take effect immediately: Rails reloads code, Vite hot-reloads the UI. Rebuild
+(`bin/dc build web` or `bin/dc build frontend`) only after changing a Dockerfile, `Gemfile` or
+`package.json`.
+
+The `web` entrypoint runs `bundle install` and `db:prepare` on boot. `api/db/schema.rb` is the
+source of truth for the schema.
 
 ---
 
@@ -65,39 +79,11 @@ passes straight to `buffer~`.
 
 ---
 
-## 🚀 Prerequisites
+## ⚙️ Environment
 
-Make sure you have these installed on your local machine:
-
-- **Docker** ≥ 20.x  
-- **Docker Compose** ≥ 2.x  
-- **Git**
-- Optional: **VS Code** with Docker and Ruby extensions
-
----
-
-## ⚙️ Environment Setup
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/famulus/jample.git
-cd jample
-```
-
-### 2. Environment variables
-
-Create a `.env` file at the project root (same level as `docker-compose.yml`):
-
-```bash
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
-POSTGRES_DB=jample_development
-RAILS_ENV=development
-VITE_API_URL=http://localhost:3000
-```
-
-*(If you change credentials, update them in `config/database.yml` as well.)*
+`api/.env` (not committed) holds `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
+`DATABASE_URL`, `MUSIC_DIR` (the library path inside the container) and `HOST_MUSIC_DIR` (the
+same folder on the Mac). The music folder is mounted read-only.
 
 Optional:
 
@@ -113,40 +99,6 @@ further, e.g. `funk ~120bpm` runs the normal tag search inside that tempo range.
 clear beat have a nil BPM and never match. Detected tempos are folded into 70-180 BPM, so a
 60 BPM track is stored, and found, as 120. The variance is read on each search; after changing it
 in `.env`, recreate the web container (`bin/dc up -d web`).
-
----
-
-## 🧩 Build and Run
-
-### 1. Build images
-Run once (or after Dockerfile/Gemfile/package.json changes):
-```bash
-docker compose build
-```
-
-### 2. Start the full stack
-```bash
-docker compose up
-```
-
-- Rails API: [http://localhost:3000](http://localhost:3000)  
-- React frontend: [http://localhost:5173](http://localhost:5173)
-
-Both support live reload in development mode.
-
----
-
-## 💾 Database Setup
-
-Once containers are up:
-```bash
-docker compose exec web bash -lc 'bin/rails db:setup'
-```
-
-If you reset the database:
-```bash
-docker compose exec web bash -lc 'bin/rails db:drop db:create db:migrate'
-```
 
 ---
 
@@ -223,86 +175,33 @@ See `release/README.md` for the musician-facing instructions.
 
 ---
 
-## 🧰 Useful Commands
-
-### Rails
-
-```bash
-docker compose exec web bash                # open a shell
-docker compose exec web rails c             # open Rails console
-docker compose exec web bash -lc 'rails s'  # run server manually
-docker compose logs -f web                  # tail Rails logs
-```
-
-### Frontend
-
-```bash
-docker compose exec frontend sh             # open frontend shell
-docker compose exec frontend npm run dev    # run Vite dev server manually
-docker compose logs -f frontend             # tail Vite logs
-```
-
----
-
 ## 🐞 Debugging Rails inside Docker
 
-### Quick breakpoints
-Insert in your Rails code:
-```ruby
-binding.break
-```
+Put `binding.break` (the `debug` gem) in the code, then run the server in the foreground so you
+can type at the breakpoint:
 
-Then attach interactively:
 ```bash
-docker compose exec -it web bash -lc 'bundle exec rails s -b 0.0.0.0 -p 3000'
+bin/dc stop web
+bin/dc run --rm --service-ports web bin/rails s -b 0.0.0.0
 ```
-
-### Remote debugger
-Expose port `12345` in `docker-compose.yml`:
-```yaml
-ports:
-  - "12345:12345"
-```
-Then start the server with:
-```bash
-docker compose exec web bash -lc 'rdbg --open --port 12345 -- bundle exec rails s'
-```
-Attach from your host:
-```bash
-rdbg -A tcp://localhost:12345
-```
-
----
-
-## ⚡️ Common Tasks
-
-| Task | Command |
-|------|----------|
-| Start all services | `docker compose up` |
-| Stop services | `docker compose down` |
-| Rebuild containers | `docker compose up --build` |
-| Restart Rails only | `docker compose restart web` |
-| Tail all logs | `docker compose logs -f` |
-| Clean up unused images | `docker system prune -af` |
 
 ---
 
 ## 🧹 Troubleshooting
 
-- **Port 3000 already in use:**  
-  ```bash
-  lsof -nP -iTCP:3000 -sTCP:LISTEN
-  ```
-  Kill the process or change the port in `docker-compose.yml`.
+- **`bin/dc ps` shows nothing:** the stack is down; `bin/dc up -d`.
+- **docker itself errors:** Docker Desktop isn't running.
+- **Port 3000 already in use:** `lsof -nP -iTCP:3000 -sTCP:LISTEN`.
+- **Gem or package added but not picked up:** `bin/dc build web` / `bin/dc build frontend`, then
+  `bin/dc up -d`.
 
-- **Frontend not reachable:**  
-  Check that `VITE_API_URL` matches your Rails service hostname (`http://localhost:3000` in dev).
+---
 
-- **Gem or package added but not picked up:**  
-  ```bash
-  docker compose build web      # for Gemfile updates
-  docker compose build frontend # for npm/package.json updates
-  ```
+## To do
+
+- Remove hardcoded references in the Max patches.
+- Update the Max device in the repo.
+- What about bindings?
 
 ---
 
