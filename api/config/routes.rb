@@ -13,4 +13,5 @@ Rails.application.routes.draw do
   get 'm4l/:command/:voice' => 'm4l#command'
 
   post 'set_filter/' => 'jample#set_filter'
+  post 'delete_filtered_tracks' => 'jample#delete_filtered_tracks'
 end

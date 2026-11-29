@@ -10,8 +10,18 @@ class Track  < ApplicationRecord
     end
   }
 
+  # Tracks deleted from the web UI keep their row (see deleted_at) but are never searched,
+  # sampled or listed.
+  scope :kept, -> { where(deleted_at: nil) }
+
+  # Marks the tracks as deleted. Returns how many were marked. Nothing is removed from disk.
+  def self.soft_delete(ids)
+    kept.where(id: ids).update_all(deleted_at: Time.current, updated_at: Time.current)
+  end
+
   # onset_times is a JSON array; Rails writes an empty one as '[]'.
   scope :omit_empty_onsets, -> {
+    kept.
     where("onset_times != '[]' ").
     # where(track_missing: false)
     where("onset_count > ?", 20).

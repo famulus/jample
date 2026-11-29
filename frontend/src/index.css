@@ -219,6 +219,44 @@ h2 {
 }
 
 /*=========================
+Delete Filtered Tracks
+==========================*/
+.delete-filtered-tracks {
+  display: inline-block;
+  margin-left: 1rem;
+  font-family: 'VT323', sans-serif;
+  font-size: 1.25rem;
+  color: #4f2700; /* brown */
+}
+
+.delete-button {
+  font-family: 'VT323', sans-serif;
+  font-size: 1.25rem;
+  margin-left: .5rem;
+  padding: 0 .6rem;
+  background-color: #000;
+  color: #fe3001; /* red */
+  border: 3px solid #4f2700; /* brown */
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.delete-button.danger {
+  background-color: #d0021b;
+  color: #fff;
+}
+
+.delete-button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.delete-message {
+  margin-left: .75rem;
+}
+
+
+/*=========================
 Drag & Drop
 ==========================*/
 .drag-drop-field {

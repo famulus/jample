@@ -1,5 +1,6 @@
 import React from 'react';
 import './App.css';
+import DeleteFilteredTracks from './DeleteFilteredTracks';
 
 
 
@@ -59,6 +60,13 @@ export default class FilteredTracks extends React.Component {
           {searchResults.length < this.props.parentState.numFilteredResults &&
             ` (showing first ${searchResults.length})`}
         </div>
+
+        <DeleteFilteredTracks
+          filter={this.props.parentState.searchedFilter}
+          count={this.props.parentState.numFilteredResults}
+          ready={this.props.parentState.status === 'results'}
+          onDeleted={this.props.onDeleted}
+        />
 
         <h2>Filtered Tracks:</h2>
         <div className="filtered-tracks">

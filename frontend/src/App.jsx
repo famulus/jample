@@ -31,6 +31,7 @@ class App extends React.Component {
     this.debounceDone = debounce(this.debounceDone.bind(this),1000);
     this.state = {
       filter: '',
+      searchedFilter: '', // the filter the current results came from
       searchResults: [],
       numFilteredResults: 0,
       status: 'start'
@@ -52,6 +53,7 @@ class App extends React.Component {
     }).then((response) => {
       this.setState({
         searchResults: response.data.filter_set_tracks,
+        searchedFilter: response.data.current_filter,
         numFilteredResults: response.data.current_filter_size,
         status: 'results'
       })
@@ -106,6 +108,7 @@ class App extends React.Component {
             debounceInput={   (arg)=>{this.debounceInput(arg)}  }
             formatedTracks = {this.formatTracks(this.state.searchResults)}
             updateFilterFromChild={   (arg)=>{this.updateFilterFromChild(arg)}  }
+            onDeleted={ () => this.searchAPI() }
            />
 
           <LastImported

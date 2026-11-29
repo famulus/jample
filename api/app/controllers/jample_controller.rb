@@ -80,7 +80,7 @@ class JampleController < ApplicationController
 
   # orders tracks by "most recent", limit 15
   def get_recent_tracks
-    tracks = Track.order(created_at: :desc).limit(15)
+    tracks = Track.kept.order(created_at: :desc).limit(15)
     
     render(json: tracks)
   end
@@ -109,4 +109,28 @@ class JampleController < ApplicationController
   end
 
 
+  # Deletes the tracks a search selects (the web UI's "Delete" button). The tracks are only
+  # marked deleted (Track.soft_delete): the mp3s stay in the read-only library, and kept slices
+  # stay on disk. Params:
+  #   filter_text     the search, as sent to set_filter. A blank search (or "*", the whole
+  #                   library) is refused, so one click can't empty the library.
+  #   expected_count  how many tracks the UI showed when the user confirmed. If the search now
+  #                   selects a different number (tracks imported or deleted since), nothing is
+  #                   deleted and the reply is 409 with the current count.
+  def delete_filtered_tracks
+    filter_text = params[:filter_text].to_s.strip
+    if filter_text.blank? || filter_text == "*"
+      return render(json: {error: "type a search first: deleting the whole library is not allowed"}, status: :unprocessable_content)
+    end
+
+    ids = CurrentPatch.filter_set_for(filter_text)
+    expected = Integer(params[:expected_count].to_s, exception: false)
+    if expected != ids.size
+      return render(json: {error: "the search now selects #{ids.size} tracks, not #{params[:expected_count]}: nothing was deleted", current_filter_size: ids.size}, status: :conflict)
+    end
+
+    deleted = Track.soft_delete(ids)
+    Rails.logger.info("delete_filtered_tracks: marked #{deleted} tracks deleted for search #{filter_text.inspect}")
+    render(json: {deleted_count: deleted})
+  end
 end

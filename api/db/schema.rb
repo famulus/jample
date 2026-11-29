@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_233000) do
   create_table "auditions", id: :string, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "start_onset_index"
@@ -65,7 +65,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_150000) do
     t.datetime "updated_at", null: false
     t.string "year"
     t.string "youtube_url"
+    t.datetime "deleted_at"
     t.index ["bpm"], name: "index_tracks_on_bpm"
+    t.index ["deleted_at"], name: "index_tracks_on_deleted_at"
     t.index ["file_contents_hash"], name: "index_tracks_on_file_contents_hash"
     t.index ["path_and_file"], name: "index_tracks_on_path_and_file"
     t.index ["track_missing"], name: "index_tracks_on_track_missing"
