@@ -32,6 +32,8 @@ services:
       HOST_APP_DIR: ${HOST_APP_DIR:-${PWD}}
       KEEP_DIR: /jample_slices
       HOST_KEEP_DIR: ${HOME}/Music/jample_slices
+      # "~120BPM" searches match tracks within this percent of the tempo (default 2).
+      JAMPLE_BPM_VARIANCE: ${JAMPLE_BPM_VARIANCE:-2}
       # Or, if you prefer discrete vars in database.yml:
       # PGHOST: db
       # PGUSER: ${POSTGRES_USER}

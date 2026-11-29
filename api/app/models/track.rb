@@ -13,6 +13,36 @@ class Track  < ApplicationRecord
 
   }
 # Track.omit_empty_onsets
+
+  # A search like "~120BPM" (any case, spaces allowed: "~ 120 bpm") asks for tracks near that
+  # tempo. Variance is a percentage of the target, from JAMPLE_BPM_VARIANCE (default 2), so
+  # "~120BPM" matches 117.6 to 122.4 BPM. Tracks with no clear beat have a nil bpm and never match.
+  BPM_QUERY = /~\s*(\d+(?:\.\d+)?)\s*bpm\b/i
+  DEFAULT_BPM_VARIANCE = 2.0
+
+  scope :near_bpm, ->(target, variance_percent = Track.bpm_variance_percent) {
+    target = target.to_f
+    delta = target * variance_percent.to_f / 100.0
+    where(bpm: (target - delta)..(target + delta))
+  }
+
+  # Read on every search so a changed ENV doesn't need a code reload. Falls back to the default
+  # when the variable is unset, blank, not a number, or negative.
+  def self.bpm_variance_percent
+    value = Float(ENV["JAMPLE_BPM_VARIANCE"].to_s.strip, exception: false)
+    value && value >= 0 ? value : DEFAULT_BPM_VARIANCE
+  end
+
+  # Splits a search string into its "~120BPM" target and the rest of the text.
+  # Returns [target BPM or nil, remaining text], e.g. "funk ~120bpm" => [120.0, "funk"].
+  def self.parse_bpm_query(text)
+    text = text.to_s
+    match = BPM_QUERY.match(text)
+    return [nil, text.strip] unless match
+
+    [match[1].to_f, text.sub(BPM_QUERY, " ").squish]
+  end
+
   def self.import_tracks
     track_list_string = ''
     # track_list_string = `mdfind -name \.mp3`

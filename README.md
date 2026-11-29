@@ -72,6 +72,21 @@ VITE_API_URL=http://localhost:3000
 
 *(If you change credentials, update them in `config/database.yml` as well.)*
 
+Optional:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `JAMPLE_BPM_VARIANCE` | `2` | Percent tolerance for tempo searches. `~120BPM` matches tracks from 117.6 to 122.4 BPM. |
+
+### Searching by tempo
+
+In the Filtered Tracks search box, `~120BPM` (case-insensitive, `~120 bpm` also works) filters to
+tracks whose detected BPM is within `JAMPLE_BPM_VARIANCE` percent of 120. Other words narrow it
+further, e.g. `funk ~120bpm` runs the normal tag search inside that tempo range. Tracks with no
+clear beat have a nil BPM and never match. Detected tempos are folded into 70-180 BPM, so a
+60 BPM track is stored, and found, as 120. The variance is read on each search; after changing it
+in `.env`, recreate the web container (`bin/dc up -d web`).
+
 ---
 
 ## 🧩 Build and Run

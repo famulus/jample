@@ -104,6 +104,9 @@ class App extends React.Component {
         item.formattedTitle = (item.path_and_file)
       }
       item.formattedTitle = truncate(item.formattedTitle, 200)
+      if (item.bpm !== null && item.bpm !== undefined) {
+        item.formattedTitle += ` (${Number(item.bpm)} BPM)`
+      }
       return item
     })
 

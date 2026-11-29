@@ -49,6 +49,8 @@ services:
       # Where the device's Keep button copies slices.
       KEEP_DIR: /keep
       HOST_KEEP_DIR: ${JAMPLE_KEEP_DIR:-${HOME}/Music/jample_slices}
+      # "~120BPM" searches match tracks within this percent of the tempo.
+      JAMPLE_BPM_VARIANCE: ${JAMPLE_BPM_VARIANCE:-2}
     volumes:
       - ${JAMPLE_MUSIC_DIR:?Set JAMPLE_MUSIC_DIR in jample.env to your music folder}:/host_music:ro
       - ${JAMPLE_SLICES_DIR:-${HOME}/Music/Jample/slices}:/slices

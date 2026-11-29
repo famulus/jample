@@ -38,6 +38,13 @@ containers from prebuilt images, Postgres and the Jample server (Rails API plus 
 
 The containers restart on their own when Docker Desktop starts, until you stop them with `down`.
 
+## Searching by tempo
+
+Type `~120BPM` in the search box (any case, `~120 bpm` works too) to list tracks near 120 BPM.
+Add other words to narrow it down, e.g. `funk ~120bpm`. The match allows 2% either way
+(117.6 to 122.4 BPM); set `JAMPLE_BPM_VARIANCE` in `jample.env` to change the percentage, then
+run `up -d` again. Tracks with no clear beat have no BPM and never match.
+
 ## Where things are
 
 - Your music folder is mounted read-only. Jample never changes it.
