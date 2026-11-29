@@ -1,7 +1,3 @@
-  ONSET_MODE =  :onset
-
-  NUDGE_MILLISEC =  3
-
   class Audition < ApplicationRecord
 
 

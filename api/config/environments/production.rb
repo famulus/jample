@@ -9,13 +9,6 @@ Rails.application.configure do
   # Eager load application code on boot.
   config.eager_load = true
 
-  # Leftovers from the Mongoid version of Jample: they call Mongoid's `field` and fail to load.
-  # Development never loads them, so skip them here too rather than crash at boot.
-  Rails.autoloaders.main.do_not_eager_load(
-    Rails.root.join("app/models/duration_index.rb"),
-    Rails.root.join("app/models/working_set.rb")
-  )
-
   # bin/release-entrypoint generates this file in the state volume on first boot, so a musician
   # never sets a secret. Reading it here (not only exporting it in the entrypoint) also covers
   # `docker compose exec web bin/rails ...`, which bypasses the entrypoint.

@@ -3,21 +3,6 @@ task :import_tracks => :environment do
 end
 
 
-task :init => :environment do
-     
-   CurrentPatch.create 
-  # CurrentPatch.init
-end
-
-
-task :reset => :environment do
-  # FileUtils.mkpath( PATCH_DIRECTORY)
-  Track.destroy_all
-  Audition.destroy_all
-  Voice.destroy_all
-  CurrentPatch.init
-end
-
 namespace :tracks do
   # Backfills beat_times and bpm for tracks imported before tempo detection existed.
   # Safe to stop and re-run: it only picks up tracks that haven't been analysed yet.

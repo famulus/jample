@@ -13,21 +13,4 @@ module TimeHelpers
     return result
   end
 
-  def convert_time_format(thousandths)
-    # convert from thousandths to min.sec.thousands
-    # puts "thousandths: #{thousandths}"
-    raise "thousandths required" if thousandths.blank?
-    puts "CONVERT_TIME_FORMAT"
-    puts thousandths
-    sec = thousandths.split(".").first.to_i
-    thousandths = thousandths.split(".").last
-
-    min = (sec/60).floor
-    sec = sec % 60
-
-    result = "#{min}.#{sec}.#{thousandths[0...2]}"
-    puts result
-    return result
-  end
-
 end
