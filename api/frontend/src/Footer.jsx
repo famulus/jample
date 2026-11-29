@@ -2,8 +2,8 @@ import React from 'react';
 import './App.css';
 
 
-// This component contains the Jampler logo and the
-// cute stripes in the lower right
+// This component contains the cute stripes in the lower right.
+// The Jampler logo is rendered at the top of the page in App.jsx.
 
 
 
@@ -12,8 +12,6 @@ export default class Footer extends React.Component {
     return(
 
       <footer>
-
-        <h1 className="logo">Jampler</h1>
 
         <section id="lower-right-stripes">
           <div className="stripe-style" id="stripe1"></div>

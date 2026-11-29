@@ -196,6 +196,28 @@ h2 {
   margin-left: 1rem;
 }
 
+.filtered-tracks {
+  height: 300px;
+}
+
+.last-imported {
+  height: 200px;
+}
+
+/* scrollable, but with the scrollbar hidden */
+.filtered-tracks,
+.last-imported {
+  box-sizing: border-box;
+  overflow-y: auto;
+  scrollbar-width: none;      /* Firefox, newer Chrome/Safari */
+  -ms-overflow-style: none;   /* old Edge */
+}
+
+.filtered-tracks::-webkit-scrollbar,
+.last-imported::-webkit-scrollbar {
+  display: none;              /* older Chrome/Safari */
+}
+
 /*=========================
 Drag & Drop
 ==========================*/
@@ -231,8 +253,14 @@ h1.logo {
   font-family: 'Monoton', sans-serif;
   color: #4f2700; /* brown */
   position: relative;
-  bottom: -1rem;
   left: 1rem;
+  margin-top: 0;
+}
+
+/* keeps the bottom spacing the logo used to provide, so the stripes
+   don't crowd the drag & drop field */
+footer {
+  min-height: 5rem;
 }
 
 section#lower-right-stripes {
@@ -281,7 +309,6 @@ Media Queries
 
   h1.logo {
     font-size: 16px;
-    bottom: .25rem;
   }
 
   h2 {

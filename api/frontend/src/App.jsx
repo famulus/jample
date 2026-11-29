@@ -120,6 +120,7 @@ class App extends React.Component {
       <div>
         <div className="jampler">
 
+          <h1 className="logo">Jampler</h1>
 
           <FilteredTracks
             parentState={this.state}
