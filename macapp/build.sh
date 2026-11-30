@@ -43,6 +43,9 @@ for gem in "${UNUSED_RUBY_GEMS[@]}"; do
          --exclude="/ruby/lib/ruby/gems/*/extensions/*/*/$gem-[0-9]*/")
 done
 TRIM+=(--exclude='/ruby/bin/rbs' --exclude='/ruby/bin/typeprof' --exclude='/ruby/bin/rdbg')
+# rb-fsevent (via listen, which only development mode loads) ships a prebuilt fsevent_watch built
+# against a pre-10.9 SDK with a signature notarization rejects; production never runs it.
+TRIM+=(--exclude='/app/vendor/bundle/ruby/*/gems/rb-fsevent-*/bin/fsevent_watch')
 rsync -a --delete --delete-excluded "${TRIM[@]}" "$RUNTIME/" "$APP/Contents/Resources/runtime/"
 # The Max for Live device, for File > Install Ableton Device…. The .js must stay next to the .amxd.
 mkdir -p "$APP/Contents/Resources/MaxDevice"

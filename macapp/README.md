@@ -149,8 +149,13 @@ Shipping it as a download (Phase 5 of the native-app plan) needs:
   --wait`, then stapled (`xcrun stapler staple`) so it opens offline.
 
 `macapp/sign-and-notarize.sh IDENTITY NOTARY_PROFILE` does those steps; without both arguments it
-only prints its help. It hasn't been run yet (no certificate), so expect to adjust it the first
-time. Build a release app first (`macapp/build.sh`, not `CONFIG=debug`).
+only prints its help. IDENTITY can be the certificate's name or its SHA-1. Before submitting it
+checks that every Mach-O carries that Developer ID, the hardened runtime and a timestamp, and
+stops on any built against an SDK older than 10.9, which notarization rejects and re-signing can't
+fix. (rb-fsevent's prebuilt `fsevent_watch` was one; `build.sh` leaves it out, as only
+development mode uses `listen`.) It retries stapling, since the ticket can take a minute to
+appear after "Accepted". First notarized on 2026-11-29. Build a release app first
+(`macapp/build.sh`, not `CONFIG=debug`).
 
 Signing modifies the files in place and invalidates nothing the app relies on: the runtime is
 read-only at run time and finds everything relative to itself.
