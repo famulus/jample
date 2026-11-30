@@ -190,4 +190,23 @@ class M4lControllerTest < ActionDispatch::IntegrationTest
     @track.update!(path_and_file: "/nowhere/missing.mp3")
     assert_match(/\Aerror: source not found/, m4l("random")["label"])
   end
+
+  # In the native Mac app Rails writes slices where Max reads them: SLICE_DIR == HOST_SLICE_DIR
+  # and KEEP_DIR == HOST_KEEP_DIR. The folders here have spaces to check the Rails side copes;
+  # whether buffer~ takes an unescaped space from dict.unpack hasn't been tried in Max yet.
+  test "with the same slice and keep folders on both sides, replies point at the real files" do
+    root = File.join(@root, "Jample Slices")
+    keep = File.join(@keep, "Kept (mine)")
+    Slice.root = Slice.host_root = root
+    Slice.keep_root = Slice.host_keep_root = keep
+
+    reply = m4l("random")
+    assert_equal "replace", reply["load"].first
+    assert reply["load"].last.start_with?("#{root}/#{VOICE}/"), reply["load"].inspect
+    assert File.size?(reply["load"].last), "Max would load #{reply['load'].last}"
+
+    kept = m4l("keep")
+    assert File.size?(kept["reveal"]), "Finder would reveal #{kept['reveal']}"
+    assert_equal File.join(keep, kept["label"].delete_prefix("kept: ")), kept["reveal"]
+  end
 end

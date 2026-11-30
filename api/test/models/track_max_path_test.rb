@@ -33,4 +33,21 @@ class TrackMaxPathTest < ActiveSupport::TestCase
     track = track_at("a (b).mp3")
     assert_equal Shellwords.escape(track.path_and_file), track.escaped_path_and_file
   end
+
+  # The native Mac app runs Rails on the Mac, so MUSIC_DIR and HOST_MUSIC_DIR are the same.
+  test "host_path leaves the path alone when the music dir is the same on both sides" do
+    dir = "/Users/me/Music/My Library (2024) [A&B] $x"
+    path = "#{dir}/Artist/01 Song.mp3"
+    assert_equal path, Track.host_path(path, music_dir: dir, host_music_dir: dir)
+  end
+
+  test "host_path swaps a container prefix that contains regex characters" do
+    assert_equal "/Users/me/Music/a.mp3",
+                 Track.host_path("/music (lib)/a.mp3", music_dir: "/music (lib)", host_music_dir: "/Users/me/Music")
+  end
+
+  test "host_path keeps backslashes and \\0 in the Mac folder literally" do
+    assert_equal "/Users/me/x\\0y/a.mp3",
+                 Track.host_path("/music/a.mp3", music_dir: "/music", host_music_dir: "/Users/me/x\\0y")
+  end
 end

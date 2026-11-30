@@ -267,7 +267,14 @@ class Track  < ApplicationRecord
 
   # The track's path on the Mac, formatted for a Max message (see Track.max_escape).
   def native_path_name
-    Track.max_escape(path_and_file.sub(/\A#{Regexp.escape(MUSIC_DIR.to_s)}/, HOST_MUSIC_DIR.to_s))
+    Track.max_escape(Track.host_path(path_and_file))
+  end
+
+  # A path under music_dir (the library as Rails sees it) rewritten to the same file under
+  # host_music_dir (as the Mac sees it). In Docker these differ; in the native Mac app they are
+  # the same folder and the path comes back unchanged.
+  def self.host_path(path, music_dir: MUSIC_DIR, host_music_dir: HOST_MUSIC_DIR)
+    path.sub(/\A#{Regexp.escape(music_dir.to_s)}/) { host_music_dir.to_s }
   end
 
   # Paths sent to Max are not shell commands, so Shellwords.escape is wrong there: Max turns
