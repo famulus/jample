@@ -412,6 +412,7 @@ install_launcher() {
 #
 #   MUSIC_DIR=~/Music/library jample-server          # prepare the database, then serve
 #   MUSIC_DIR=~/Music/library jample-server import   # import new tracks from MUSIC_DIR
+#   MUSIC_DIR=~/Music/library jample-server prepare  # create or migrate the database only
 #
 # Rails runs on the Mac, so each folder is the same on both sides (MUSIC_DIR == HOST_MUSIC_DIR,
 # and so on). Nothing is written inside this folder, so it can live in a signed, read-only app.
@@ -448,12 +449,15 @@ case "${1:-serve}" in
     # puma directly: `rails server` creates tmp/ in the app folder.
     exec bundle exec puma -C config/puma.rb -b "tcp://127.0.0.1:$PORT"
     ;;
+  prepare)
+    exec bin/rails db:prepare
+    ;;
   import)
     # $stdout.sync so progress lines arrive as they're printed.
     exec bin/rails runner '$stdout.sync = true; Track.import_tracks'
     ;;
   *)
-    echo "usage: jample-server [serve|import]" >&2
+    echo "usage: jample-server [serve|import|prepare]" >&2
     exit 64
     ;;
 esac

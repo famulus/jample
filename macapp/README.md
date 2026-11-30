@@ -76,8 +76,20 @@ Everything lives in `~/Library/Application Support/Jample/` (or `$JAMPLE_APP_DIR
 
 File > Show Settings File in Finder opens the folder; File > Show Server Log opens `server.log`.
 The database starts empty; the import (⌘I, or automatic after choosing a folder) reads the whole
-music folder at about half a second per track. Moving an existing library over from the dev
-stack or the Docker release isn't automated yet.
+music folder at about half a second per track.
+
+To start from the dev stack's library instead (every track, onset, tempo and soft delete):
+quit Jample.app, then
+
+```bash
+macapp/copy-dev-library.sh --to /path/to/music --set-music-dir
+```
+
+It reads `~/jample-data/development.sqlite3` without changing it, rewrites the container paths
+(`/host_music/...`) to the Mac folder, moves any database the app already has aside rather than
+deleting it, runs migrations with the app's runtime (`jample-server prepare`) and checks the
+counts and a sample of paths. `--help` lists the options; `JAMPLE_APP_DIR` points it at a test
+folder.
 
 ## Dev stack vs. Jample.app
 
