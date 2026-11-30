@@ -115,7 +115,30 @@ don't include them.
 
 The build is ad-hoc signed only, which is enough to run it on the Mac that built it. Copied to
 another Mac it will be blocked by Gatekeeper (right-click > Open, or
-`xattr -dr com.apple.quarantine Jample.app`). Distributing it properly needs an Apple Developer
-account ($99/year): sign with a Developer ID Application certificate using the hardened runtime
-(every Mach-O file in `Contents/Resources/runtime` included), then notarize with
-`xcrun notarytool` and staple the ticket. None of that is set up here.
+`xattr -dr com.apple.quarantine Jample.app`).
+
+Shipping it as a download (Phase 5 of the native-app plan) needs:
+
+- **An Apple Developer Program membership** ($99/year) and a **Developer ID Application**
+  certificate in the login keychain (`security find-identity -v -p codesigning`).
+- **Notary credentials**, saved once:
+  `xcrun notarytool store-credentials jample-notary --apple-id <id> --team-id <TEAMID>` with an
+  app-specific password.
+- **Signing inside out with the hardened runtime**: each of the ~240 Mach-O files in
+  `Contents/Resources/runtime` (Ruby, its extensions and gems' `.bundle`s, openssl/libyaml,
+  ffmpeg and the aubio tools) gets `codesign --options runtime --timestamp`, then the app. The
+  shell scripts in the runtime are sealed as resources by the app's signature.
+- **Entitlements: none expected** (`Support/Jample.entitlements` is empty). The bundled Ruby has
+  no JIT (built without YJIT), so no `allow-jit`; ffi and fiddle aren't loaded in production, so
+  no `allow-unsigned-executable-memory`; and everything is signed with one Team ID, so library
+  validation passes without `disable-library-validation`. If a signed build fails to start, the
+  server log (File > Show Server Log) or Console will name the library or exception.
+- **A DMG** (the app plus an Applications link), signed, submitted with `xcrun notarytool submit
+  --wait`, then stapled (`xcrun stapler staple`) so it opens offline.
+
+`macapp/sign-and-notarize.sh IDENTITY NOTARY_PROFILE` does those steps; without both arguments it
+only prints its help. It hasn't been run yet (no certificate), so expect to adjust it the first
+time. Build a release app first (`macapp/build.sh`, not `CONFIG=debug`).
+
+Signing modifies the files in place and invalidates nothing the app relies on: the runtime is
+read-only at run time and finds everything relative to itself.

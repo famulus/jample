@@ -14,14 +14,33 @@ It's built for digging and happy accidents rather than careful sample prep:
   onset, until it sits right.
 - **Keep** saves the slice you like as a WAV (in `~/Music/jample_slices` by default) and shows
   it in Finder, ready to drop into a track.
-- The web UI (http://localhost:3000 in the release stack) lets you browse and search your
+- The web UI (http://localhost:3000, also inside Jample.app) lets you browse and search your
   library, including by tempo, e.g. `funk ~120bpm`.
-- **Jample.app** is a small Mac app that runs the Jample server itself (no Docker), picks your
-  music folder and imports new music, so musicians never need a terminal. See
-  `macapp/README.md`. The Docker release in `release/README.md` is the other way to run it.
 
-Your music folder is only ever read, never changed. Everything else in this README is about
-developing Jample.
+Your music folder is only ever read, never changed.
+
+## Installing Jample (musicians)
+
+You need an Apple Silicon Mac and Ableton Live with Max for Live. Nothing else: no Docker, no
+terminal.
+
+1. Download **Jample.app** and drag it to your Applications folder.
+2. Open it. On first run it asks for your music folder, then imports it: it reads every track
+   once to find its onsets and tempo, at about half a second per track. You can play as soon as
+   some tracks are in, and File > Import New Music picks up tracks you add later.
+3. Choose **File > Install Ableton Device…**. It puts JampleThin into Live's User Library
+   (Presets > Instruments > Max Instrument).
+4. In Live, drag JampleThin from the browser onto a MIDI track and press **Rnd**.
+
+Jample.app has to be open while you play: it runs the Jample server the device talks to.
+Quitting it stops the server; your library and settings are kept. More in `macapp/README.md`.
+
+> Downloads aren't signed and notarized yet, so for now Jample.app has to be built from this
+> repository (`macapp/README.md`) and opened with right-click > Open the first time.
+
+The Docker release in `release/` is an older way to run Jample and is now for developers only.
+
+Everything else in this README is about developing Jample.
 
 ---
 
@@ -116,7 +135,11 @@ the test environment at development, so `api/config/test_database.rb` swaps the 
 
 ---
 
-## 📦 Building a Release Image
+## 📦 Building a Release Image (developers only)
+
+Jample.app (`macapp/`) is how musicians install Jample. The Docker release image below predates
+it and is kept for developers: testing a production build in a container, or running Jample on
+a machine without the app.
 
 The dev stack above reads your source files live. The release stack in `release/` is what
 musicians run: a prebuilt image with Rails in production mode and the React UI built in, so it

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hardened-runtime entitlements for Jample.app (macapp/sign-and-notarize.sh). None are needed:
+     the bundled Ruby has no JIT (built without YJIT), nothing loads libffi closures (ffi and
+     fiddle aren't loaded in production), and every library the runtime loads is signed with the
+     same Developer ID, so library validation passes. Add an exception here only if a signed
+     build fails without it. -->
+<plist version="1.0">
+<dict/>
+</plist>
