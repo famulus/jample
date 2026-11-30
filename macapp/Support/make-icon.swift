@@ -1,9 +1,23 @@
-// Draws the app icon (a 4x4 pad grid) into an .iconset folder for iconutil.
+// Draws the app icon into an .iconset folder for iconutil: four diagonal stripes (rust, red,
+// orange, gold) across light maple, after the retro wood look of the web UI.
 //   swift Support/make-icon.swift <out.iconset>
 import AppKit
 
 let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+
+func rgb(_ r: Int, _ g: Int, _ b: Int, _ a: CGFloat = 1) -> NSColor {
+    NSColor(srgbRed: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: a)
+}
+
+/// Fixed-seed generator so every size gets the same grain.
+struct LCG {
+    var state: UInt64
+    mutating func next() -> CGFloat {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return CGFloat(state >> 11) / CGFloat(1 << 53)
+    }
+}
 
 func draw(_ px: Int) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
@@ -14,27 +28,50 @@ func draw(_ px: Int) -> Data {
     let s = CGFloat(px)
     // macOS icon grid: the tile is ~80% of the canvas.
     let inset = s * 0.1
-    let tile = NSRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
-    let bg = NSBezierPath(roundedRect: tile, xRadius: tile.width * 0.22, yRadius: tile.width * 0.22)
-    NSGradient(starting: NSColor(calibratedRed: 0.16, green: 0.15, blue: 0.22, alpha: 1),
-               ending: NSColor(calibratedRed: 0.06, green: 0.06, blue: 0.09, alpha: 1))!.draw(in: bg, angle: -90)
-    let pad = tile.insetBy(dx: tile.width * 0.14, dy: tile.width * 0.14)
-    let gap = pad.width * 0.06
-    let cell = (pad.width - 3 * gap) / 4
-    let lit: Set<Int> = [1, 6, 8, 11, 13]
-    for row in 0..<4 {
-        for col in 0..<4 {
-            let r = NSRect(x: pad.minX + CGFloat(col) * (cell + gap), y: pad.minY + CGFloat(row) * (cell + gap),
-                           width: cell, height: cell)
-            let path = NSBezierPath(roundedRect: r, xRadius: cell * 0.18, yRadius: cell * 0.18)
-            if lit.contains(row * 4 + col) {
-                NSColor(calibratedRed: 1.0, green: 0.55, blue: 0.2, alpha: 1).setFill()
-            } else {
-                NSColor(calibratedWhite: 1, alpha: 0.14).setFill()
+    let t = s - 2 * inset
+    let tile = NSRect(x: inset, y: inset, width: t, height: t)
+    NSBezierPath(roundedRect: tile, xRadius: t * 0.22, yRadius: t * 0.22).addClip()
+
+    // Maple: a warm base, slightly darker to the right, with fine wavy vertical grain.
+    NSGradient(starting: rgb(233, 204, 148), ending: rgb(225, 194, 138))!.draw(in: tile, angle: 0)
+    if px >= 64 {   // grain is only noise at small sizes
+        var rng = LCG(state: 7)
+        for _ in 0..<70 {
+            let x0 = inset + rng.next() * t
+            let width = max(1, (0.001 + rng.next() * 0.004) * t)
+            let alpha = 0.05 + rng.next() * 0.12
+            let amp = rng.next() * 0.015 * t
+            let phase = rng.next() * 2 * .pi
+            let freq = 1 + rng.next() * 2
+            let path = NSBezierPath()
+            for k in 0...40 {
+                let f = CGFloat(k) / 40
+                let p = NSPoint(x: x0 + amp * sin(phase + freq * 2 * .pi * f), y: inset + t * f)
+                if k == 0 { path.move(to: p) } else { path.line(to: p) }
             }
-            path.fill()
+            path.lineWidth = width
+            rgb(180, 130, 70, alpha).setStroke()
+            path.stroke()
         }
     }
+
+    // Stripes run bottom-left to top-right. In a frame rotated 45° about the tile's centre, each
+    // is a horizontal band; the darkest sits furthest up-left. Band width and offset are in tile units.
+    let colors = [rgb(163, 51, 23), rgb(196, 56, 31), rgb(216, 137, 49), rgb(220, 165, 56)]
+    let band: CGFloat = 0.12
+    let offset: CGFloat = 0.04   // centre of the four bands, towards the lower right
+    let ctx = NSGraphicsContext.current!.cgContext
+    ctx.saveGState()
+    ctx.translateBy(x: tile.midX, y: tile.midY)
+    ctx.rotate(by: .pi / 4)
+    for (i, color) in colors.enumerated() {
+        // y' = (y - x)/√2, so the band nearest the top-left has the largest y'.
+        let top = (-offset + 2 * band - CGFloat(i) * band) * t
+        color.setFill()
+        NSRect(x: -t, y: top - band * t, width: 2 * t, height: band * t + 0.5).fill()
+    }
+    ctx.restoreGState()
+
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
