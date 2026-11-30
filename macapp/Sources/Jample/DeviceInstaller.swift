@@ -1,0 +1,129 @@
+import AppKit
+
+/// Installs the JampleThin Max for Live device (bundled at Contents/Resources/MaxDevice by build.sh)
+/// into Ableton Live's User Library, so it shows up in Live's browser under Max Instrument.
+/// The .amxd and jample_reveal.js always go together: the device's node.script loads the .js from
+/// the device's own folder.
+@MainActor
+enum DeviceInstaller {
+    static let files = ["JampleThin.amxd", "jample_reveal.js"]
+
+    /// The bundled copies, or nil if the app was built without them.
+    static var bundledFiles: [URL]? {
+        guard let dir = Bundle.main.resourceURL?.appendingPathComponent("MaxDevice") else { return nil }
+        let urls = files.map { dir.appendingPathComponent($0) }
+        return urls.allSatisfy { FileManager.default.fileExists(atPath: $0.path) } ? urls : nil
+    }
+
+    /// Live's default User Library. $JAMPLE_ABLETON_USER_LIBRARY overrides it (for testing).
+    static var userLibrary: URL {
+        if let custom = ProcessInfo.processInfo.environment["JAMPLE_ABLETON_USER_LIBRARY"], !custom.isEmpty {
+            return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Music/Ableton/User Library", isDirectory: true)
+    }
+
+    static var defaultTarget: URL {
+        userLibrary.appendingPathComponent("Presets/Instruments/Max Instrument", isDirectory: true)
+    }
+
+    enum State { case missing, same, different }
+
+    /// Whether the files in `folder` are absent, identical to the bundled ones, or different.
+    static func state(in folder: URL, bundled: [URL]) -> State {
+        let fm = FileManager.default
+        let installed = bundled.map { folder.appendingPathComponent($0.lastPathComponent) }
+        if !installed.contains(where: { fm.fileExists(atPath: $0.path) }) { return .missing }
+        let same = zip(bundled, installed).allSatisfy { fm.contentsEqual(atPath: $0.path, andPath: $1.path) }
+        return same ? .same : .different
+    }
+
+    /// Copies the bundled files into `folder` (created if needed), replacing what's there.
+    static func copy(_ bundled: [URL], into folder: URL) throws -> [URL] {
+        let fm = FileManager.default
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        return try bundled.map { source in
+            let target = folder.appendingPathComponent(source.lastPathComponent)
+            if fm.fileExists(atPath: target.path) { try fm.removeItem(at: target) }
+            try fm.copyItem(at: source, to: target)
+            return target
+        }
+    }
+
+    // MARK: - The menu command
+
+    /// File > Install Ableton Device…: into the default folder if Live's User Library exists,
+    /// otherwise into a folder the user picks. Asks before replacing a different version.
+    static func run(window: NSWindow) {
+        guard let bundled = bundledFiles else {
+            return alert(window, "The Ableton device is missing from the app",
+                         "Rebuild Jample.app with macapp/build.sh.")
+        }
+        if FileManager.default.fileExists(atPath: userLibrary.path) {
+            install(bundled, into: defaultTarget, window: window)
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.title = "Choose Where to Put the Ableton Device"
+        panel.message = "Jample couldn't find Ableton Live's User Library. Choose a folder for JampleThin.amxd; "
+            + "you can drag it into Live from there."
+        panel.prompt = "Install Here"
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask).first
+        panel.beginSheetModal(for: window) { response in
+            guard response == .OK, let folder = panel.url else { return }
+            install(bundled, into: folder, window: window)
+        }
+    }
+
+    private static func install(_ bundled: [URL], into folder: URL, window: NSWindow) {
+        switch state(in: folder, bundled: bundled) {
+        case .same:
+            reveal(bundled.map { folder.appendingPathComponent($0.lastPathComponent) })
+        case .missing:
+            finishInstall(bundled, into: folder, window: window)
+        case .different:
+            confirmReplace(in: folder, window: window) { replace in
+                if replace { finishInstall(bundled, into: folder, window: window) }
+            }
+        }
+    }
+
+    private static func finishInstall(_ bundled: [URL], into folder: URL, window: NSWindow) {
+        do {
+            reveal(try copy(bundled, into: folder))
+        } catch {
+            alert(window, "Couldn't install the Ableton device", error.localizedDescription)
+        }
+    }
+
+    private static func confirmReplace(in folder: URL, window: NSWindow, then: @escaping (Bool) -> Void) {
+        #if DEBUG
+        if let answer = DebugHooks.answer("replace_device") { return then(answer == "replace") }
+        #endif
+        let alert = NSAlert()
+        alert.messageText = "Replace the Jample device in this folder?"
+        alert.informativeText = "\(folder.path) already has a different JampleThin.amxd. Replacing it installs the one "
+            + "that comes with this version of Jample. Live sets that use the device keep working."
+        alert.addButton(withTitle: "Replace")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { then($0 == .alertFirstButtonReturn) }
+    }
+
+    private static func reveal(_ urls: [URL]) {
+        #if DEBUG
+        if DebugHooks.record("revealed", urls.map(\.path).joined(separator: "\n")) { return }
+        #endif
+        NSWorkspace.shared.activateFileViewerSelecting(urls)
+    }
+
+    private static func alert(_ window: NSWindow, _ title: String, _ detail: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.beginSheetModal(for: window)
+    }
+}

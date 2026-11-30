@@ -18,6 +18,9 @@ The web UI uses `set_filter`, `get_recent_tracks` and `delete_filtered_tracks` (
 
 `compose.yml` is at the repo root (project name `api`); the Dockerfiles are in `api/` and
 `frontend/`. Never install Ruby gems or npm packages on the Mac; run everything in the containers.
+Exception: the native Mac app's runtime. Its Ruby, gems and tools are built only into
+`macapp/build/runtime/` (gitignored, safe to delete) by the `macapp/` scripts, never into the
+system Ruby or `~`. Homebrew may provide ffmpeg, aubio, libyaml and pkg-config for that build.
 
 Always use the wrapper `bin/dc` (it runs `docker compose --env-file api/.env` from the repo root;
 plain `docker compose` would miss the variables in `api/.env`). The dev database is the SQLite
@@ -57,7 +60,7 @@ Rebuild (`bin/dc build web`) only after changing a Dockerfile, `Gemfile`, or `pa
 
 ## Rules
 
-- **Ask before editing code or config, committing, pushing, merging, or opening a PR.** The user
+- **Ask before editing config, pushing, merging, or opening a PR.** The user
   prefers working on local files; don't route work through GitHub unless asked.
 - The development database holds the user's real library (thousands of tracks). Never run
   `db:drop`, `db:reset`, `db:schema:load`, `rake reset`, or `destroy_all` against development

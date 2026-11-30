@@ -1,8 +1,8 @@
 import AppKit
 import WebKit
 
-/// Owns the window and the stack's lifecycle: check Docker, start the compose stack, wait for the
-/// server, show the web UI; pick the music and kept-slices folders; import; stop the stack on quit.
+/// Owns the window and the server's lifecycle: start the bundled server, wait for it, show the web
+/// UI; pick the music and kept-slices folders; import; stop the server on quit.
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     enum Phase { case idle, starting, running, stopping }
@@ -11,12 +11,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var statusView: StatusView!
     private var webView: WKWebView!
 
-    private var stack: Stack?
+    private var server: ServerProcess?
     private var phase: Phase = .idle
     private var startTask: Task<Void, Never>?
-    private var dockerPoll: Task<Void, Never>?
-    /// Set once we've run `compose up`, so quitting knows to run `compose down`.
-    private var stackStarted = false
 
     private var importCommand: Command?
     private var importCancelled = false
@@ -74,61 +71,36 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     // MARK: - Starting
 
-    /// Checks Docker and settings, then starts the stack. Safe to call again (Try Again).
+    /// Checks the runtime and settings, then (re)starts the server. Safe to call again (Try Again,
+    /// a new music or keep folder): a running server is stopped first.
     private func boot(importAfter: Bool = false) {
-        dockerPoll?.cancel()
         guard phase != .stopping else { return }
+        startTask?.cancel()
         showWeb(false)
 
-        guard let cli = Docker.findCLI() else {
-            stack = nil
-            status("Jample needs Docker Desktop",
-                   detail: "Jample runs its server in Docker. Install Docker Desktop for Mac (Apple Silicon), open it once, then come back here.",
-                   actions: [.init(title: "Download Docker Desktop", isPrimary: true) { NSWorkspace.shared.open(Docker.downloadURL) },
-                             .init(title: "Try Again", isPrimary: false) { [weak self] in self?.boot() }])
+        guard let launcher = Runtime.launcher, let runtime = Runtime.dir else {
+            phase = .idle
+            status("Jample is incomplete",
+                   detail: "The Jample server is missing from the app. Developers: run macapp/build-runtime.sh, then macapp/build.sh.")
             return
         }
-        let stack = Stack(cli: cli)
-        self.stack = stack
         phase = .starting
-        status("Starting Jample…", detail: "Checking Docker…", busy: true)
+        status("Starting Jample…", detail: "Starting the server…", busy: true)
 
         startTask = Task {
-            guard await stack.daemonIsRunning() else {
-                phase = .idle
-                waitForDocker()
-                return
+            if let old = server {
+                server = nil
+                await old.stop()
             }
-            let config = StackConfig.load()
+            if Task.isCancelled { return }
+            let config = ServerConfig.load()
             guard config.musicDirIsValid else {
                 phase = .idle
                 askForMusicFolder(missing: config.musicDir)
                 return
             }
-            await start(stack, config: config, importAfter: importAfter)
+            await start(launcher: launcher, runtime: runtime, config: config, importAfter: importAfter)
         }
-    }
-
-    private func waitForDocker() {
-        let canOpen = Docker.desktopAppURL != nil
-        status("Docker Desktop isn't running",
-               detail: canOpen ? "Jample will start as soon as Docker Desktop is up." : "Start Docker, and Jample will continue on its own.",
-               busy: true,
-               actions: canOpen ? [.init(title: "Open Docker Desktop", isPrimary: true) { Self.openDockerDesktop() }] : [])
-        dockerPoll = Task {
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-                if let stack, await stack.daemonIsRunning() {
-                    if !Task.isCancelled { boot() }
-                    return
-                }
-            }
-        }
-    }
-
-    private static func openDockerDesktop() {
-        guard let url = Docker.desktopAppURL else { return }
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
     private func askForMusicFolder(missing: String?) {
@@ -142,48 +114,42 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                actions: [.init(title: "Choose Music Folder…", isPrimary: true) { [weak self] in self?.chooseMusicFolder(nil) }])
     }
 
-    private func start(_ stack: Stack, config: StackConfig, importAfter: Bool) async {
+    private func start(launcher: URL, runtime: URL, config: ServerConfig, importAfter: Bool) async {
         phase = .starting
         for dir in config.writableDirs {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         }
-        guard Paths.composeFile != nil else {
-            return fail("Jample is incomplete", detail: "compose.yml is missing from the app. Rebuild it with macapp/build.sh.")
-        }
-
-        let haveImage = await stack.imageExists(config.image)
-        if config.image.contains("/") {
-            // A published image (registry/owner/name). Pull on every start so a new release reaches
-            // people who already have `latest`. With an image already here the check is capped at a
-            // minute, and a failure (offline, registry down) just starts the copy we have.
-            status("Starting Jample…",
-                   detail: haveImage ? "Checking for updates…" : "Downloading the Jample server. This happens once and can take a few minutes.",
-                   busy: true)
-            let pull = await stack.pull(config: config, timeout: haveImage ? 60 : nil)
-            if Task.isCancelled { return }
-            if !pull.ok && !haveImage {
-                let (title, detail) = friendlyComposeError(pull.output, port: config.port)
-                return fail(title, detail: detail, log: pull.output)
-            }
-        } else if !haveImage {
-            return fail("The Jample server isn't installed",
-                        detail: "Docker has no image named \(config.image). Developers can build it with bin/build-release in the Jample repository.")
-        }
-        status("Starting Jample…", detail: "Starting the server…", busy: true)
-
-        stackStarted = true
-        let up = await stack.compose(["up", "-d", "--remove-orphans"], config: config).run()
+        // A server left running by a crashed or killed copy of the app would hold the port.
+        _ = await ServerProcess.clearStalePid(runtime: runtime)
         if Task.isCancelled { return }
-        guard up.ok else {
-            let (title, detail) = friendlyComposeError(up.output, port: config.port)
-            return fail(title, detail: detail, log: up.output)
+        if ServerProcess.portInUse(config.port) {
+            return fail("Port \(config.port) is already in use",
+                        detail: "Another copy of Jample, or the Jample development stack, may be running. Stop it and click Try Again.")
         }
+
+        let server = ServerProcess(launcher: launcher, config: config)
+        server.onUnexpectedExit = { [weak self, weak server] code in
+            guard let self, let server, self.server === server else { return }
+            self.server = nil
+            self.stopImport()
+            self.fail(self.phase == .running ? "The Jample server stopped" : "The Jample server didn't start",
+                      detail: "It exited with status \(code). File > Show Server Log has the details.",
+                      log: ServerProcess.logTail())
+        }
+        do {
+            try server.start()
+        } catch {
+            return fail("Jample couldn't start", detail: error.localizedDescription)
+        }
+        self.server = server
 
         status("Starting Jample…", detail: "Waiting for the server to answer…", busy: true)
-        guard await stack.waitForServer(config.url, timeout: 180) else {
-            if Task.isCancelled { return }
-            let logs = await stack.compose(["logs", "--tail", "40", "web"], config: config).run()
-            return fail("The Jample server didn't start", detail: "It didn't answer on port \(config.port) within three minutes.", log: logs.output)
+        guard await server.waitUntilReady(timeout: 120) else {
+            if Task.isCancelled || !server.isRunning { return } // cancelled, or onUnexpectedExit reported it
+            self.server = nil
+            await server.stop()
+            return fail("The Jample server didn't start", detail: "It didn't answer on port \(config.port) within two minutes.",
+                        log: ServerProcess.logTail())
         }
         if Task.isCancelled { return }
 
@@ -214,7 +180,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        if let current = StackConfig.load().musicDir {
+        if let current = ServerConfig.load().musicDir {
             panel.directoryURL = URL(fileURLWithPath: current)
         } else {
             panel.directoryURL = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask).first
@@ -225,7 +191,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         }
     }
 
-    /// Writes JAMPLE_MUSIC_DIR, restarts the stack with it, then imports.
+    /// Writes JAMPLE_MUSIC_DIR, restarts the server with it, then imports.
     private func setMusicFolder(_ path: String) {
         do {
             try EnvFile(url: Paths.envFile).set("JAMPLE_MUSIC_DIR", to: path)
@@ -248,7 +214,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
-        let current = StackConfig.load().keepDir
+        let current = ServerConfig.load().keepDir
         try? FileManager.default.createDirectory(atPath: current, withIntermediateDirectories: true)
         panel.directoryURL = URL(fileURLWithPath: current)
         panel.beginSheetModal(for: window) { [weak self] response in
@@ -257,9 +223,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         }
     }
 
-    /// Writes JAMPLE_KEEP_DIR and restarts the stack so the new folder is mounted at /keep.
+    /// Writes JAMPLE_KEEP_DIR and restarts the server so Keep saves there.
     private func setKeepFolder(_ path: String) {
-        guard path != StackConfig.load().keepDir else { return }
+        guard path != ServerConfig.load().keepDir else { return }
         do {
             try EnvFile(url: Paths.envFile).set("JAMPLE_KEEP_DIR", to: path)
         } catch {
@@ -270,17 +236,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     @objc func revealKeepFolder(_ sender: Any?) {
-        let dir = StackConfig.load().keepDir
+        let dir = ServerConfig.load().keepDir
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         NSWorkspace.shared.open(URL(fileURLWithPath: dir, isDirectory: true))
     }
 
     @objc func importMusic(_ sender: Any?) { startImport() }
 
+    @objc func installDevice(_ sender: Any?) { DeviceInstaller.run(window: window) }
+
     private func startImport() {
-        guard phase == .running, importCommand == nil, let stack else { return }
-        // $stdout.sync so progress lines arrive as they're printed, not when the import ends.
-        let cmd = stack.compose(["exec", "-T", "web", "bin/rails", "runner", "$stdout.sync = true; Track.import_tracks"])
+        guard phase == .running, importCommand == nil, let server else { return }
+        let cmd = server.importCommand()
         importCommand = cmd
         importCancelled = false
         importedCount = 0
@@ -300,8 +267,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             if result.ok {
                 window.subtitle = importedCount == 0 ? "Your library is up to date" : "Import finished: \(importedCount) new tracks"
             } else {
-                window.subtitle = "Import stopped. File > Show Server Log has details."
-                try? result.output.write(to: Paths.appDir.appendingPathComponent("import.log"), atomically: true, encoding: .utf8)
+                window.subtitle = "Import stopped. Its output is in import.log next to the settings file."
+                try? result.output.write(to: Paths.importLog, atomically: true, encoding: .utf8)
             }
         }
     }
@@ -321,17 +288,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     @objc func openInBrowser(_ sender: Any?) {
-        NSWorkspace.shared.open(StackConfig.load().url)
+        NSWorkspace.shared.open(ServerConfig.load().url)
     }
 
     @objc func showServerLog(_ sender: Any?) {
-        guard let stack else { return }
-        Task {
-            let logs = await stack.compose(["logs", "--no-color", "--tail", "500", "web"]).run()
-            try? FileManager.default.createDirectory(at: Paths.appDir, withIntermediateDirectories: true)
-            try? logs.output.write(to: Paths.serverLog, atomically: true, encoding: .utf8)
-            NSWorkspace.shared.open(Paths.serverLog)
-        }
+        guard FileManager.default.fileExists(atPath: Paths.serverLog.path) else { return }
+        NSWorkspace.shared.open(Paths.serverLog)
     }
 
     @objc func revealSettings(_ sender: Any?) {
@@ -346,13 +308,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             return phase != .starting && phase != .stopping
         case #selector(importMusic(_:)): return phase == .running && importCommand == nil
         case #selector(openInBrowser(_:)): return phase == .running
-        case #selector(showServerLog(_:)): return stack != nil && stackStarted
+        case #selector(showServerLog(_:)): return FileManager.default.fileExists(atPath: Paths.serverLog.path)
+        case #selector(installDevice(_:)): return DeviceInstaller.bundledFiles != nil
         case #selector(revealSettings(_:)): return FileManager.default.fileExists(atPath: Paths.envFile.path)
         default: return true
         }
     }
 
-    // MARK: - Quitting: stop the stack
+    // MARK: - Quitting: stop the server
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if phase == .stopping { return .terminateLater }
@@ -364,20 +327,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             alert.addButton(withTitle: "Cancel")
             if alert.runModal() != .alertFirstButtonReturn { return .terminateCancel }
         }
-        guard let stack, stackStarted else { return .terminateNow }
-
         startTask?.cancel()
-        dockerPoll?.cancel()
         stopImport()
+        guard let server else { return .terminateNow }
+
         phase = .stopping
         showWeb(false)
         window.subtitle = ""
         status("Stopping Jample…", detail: "Your library and patches are kept.", busy: true)
         Task {
-            let down = stack.compose(["down"])
-            let timeout = Task { try? await Task.sleep(nanoseconds: 60_000_000_000); down.terminate() }
-            _ = await down.run()
-            timeout.cancel()
+            await server.stop()
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -415,6 +374,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         file.addItem(.separator())
         file.addItem(withTitle: "Choose Kept Slices Folder…", action: #selector(chooseKeepFolder(_:)), keyEquivalent: "")
         file.addItem(withTitle: "Show Kept Slices in Finder", action: #selector(revealKeepFolder(_:)), keyEquivalent: "")
+        file.addItem(.separator())
+        file.addItem(withTitle: "Install Ableton Device…", action: #selector(installDevice(_:)), keyEquivalent: "")
         file.addItem(.separator())
         file.addItem(withTitle: "Open in Browser", action: #selector(openInBrowser(_:)), keyEquivalent: "")
         file.addItem(withTitle: "Show Server Log", action: #selector(showServerLog(_:)), keyEquivalent: "")

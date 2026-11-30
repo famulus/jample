@@ -1,8 +1,11 @@
-# Running Jample from release images
+# Running Jample from release images (developers only)
 
-This folder is all a musician needs: no source code, Ruby, Node or build step. It runs one
-container from a prebuilt image: the Jample server (Rails API plus the web UI), which keeps its
-database in a single SQLite file.
+> Musicians: install **Jample.app** instead (see "Installing Jample" in the main README). It
+> runs the same server without Docker. This Docker release predates the app and is kept for
+> developers, e.g. to test a production build in a container.
+
+This folder runs one container from a prebuilt image: the Jample server (Rails API plus the web
+UI), which keeps its database in a single SQLite file. No source code, Ruby, Node or build step.
 
 ## Requirements
 

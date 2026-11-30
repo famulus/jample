@@ -27,3 +27,6 @@ vendor
 
 # Slices rendered for the Max for Live device
 /public/slices/
+
+# Built by tools/Makefile
+/tools/jample_tempo

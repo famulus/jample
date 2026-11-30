@@ -1,51 +1,101 @@
 # Jample.app
 
-A small native Mac app around the release stack (`release/compose.yml`): a regular window with
-a Dock icon that shows the Jample web UI in a WebKit view. No menu bar extra.
+A small native Mac app that runs Jample: a regular window with a Dock icon that shows the Jample
+web UI in a WebKit view. No menu bar extra, and no Docker: the app bundles its own server
+runtime (Ruby, the Rails app, ffmpeg and aubio) and runs it on 127.0.0.1.
 
 What it does:
 
-- On launch, finds Docker. If Docker Desktop isn't installed it says so with a download link; if
-  it's installed but not running it offers to open it and continues once it's up.
 - On first run, asks for the music folder (File > Choose Music Folder…, ⌘O, any time later).
-  The choice is written to `JAMPLE_MUSIC_DIR` in the env file, the stack is restarted with it,
-  and an import runs. Progress shows under the window title.
+  The choice is written to `JAMPLE_MUSIC_DIR` in the settings file, the server is restarted
+  with it, and an import runs. Progress shows under the window title.
 - File > Choose Kept Slices Folder… picks where the Keep button saves slices (WAV). It's written
-  to `JAMPLE_KEEP_DIR` and the stack restarts so the folder is mounted at `/keep`. The default
-  is `~/Music/jample_slices`. File > Show Kept Slices in Finder opens it.
-- Runs `docker compose up -d`, shows "Starting Jample…" until the server answers, then the UI.
+  to `JAMPLE_KEEP_DIR` and the server restarts. The default is `~/Music/jample_slices`.
+  File > Show Kept Slices in Finder opens it.
+- Starts the server (`runtime/bin/jample-server` inside the app), shows "Starting Jample…" until
+  it answers, then the UI. If the port is already taken (the dev stack, another copy) it says so
+  before starting anything. If the server stops on its own, the window shows the end of its log.
+- File > Install Ableton Device… copies the bundled JampleThin.amxd and its jample_reveal.js
+  (they must stay together) into Live's User Library, `Presets/Instruments/Max Instrument`, or
+  into a folder you pick if there's no User Library, then shows them in Finder. A different
+  version already there is replaced only after asking.
 - File > Import New Music (⌘I) picks up new tracks. Quitting during an import asks first;
   tracks already imported are kept.
-- Quitting (or closing the window) runs `docker compose down`. Data stays in the Docker volumes.
+- Quitting (or closing the window) stops the server: SIGTERM, then SIGKILL after 5 seconds. If
+  the app crashed or was force-quit and left a server running, the next start finds it through
+  `server.pid` and stops it.
 
 ## Build
 
-Needs the Xcode Command Line Tools only (no Xcode project):
+Needs the Xcode Command Line Tools, Homebrew's `libyaml` and `openssl@3`, and the dev stack
+running (the UI is built in its frontend container):
 
 ```bash
-macapp/build.sh            # -> macapp/build/Jample.app (Apple Silicon)
+macapp/build-runtime.sh    # -> macapp/build/runtime (the first run takes a few minutes)
+macapp/build.sh            # -> macapp/build/Jample.app (Apple Silicon), runtime copied in
 macapp/build.sh --open     # build and launch
 ```
 
-The app bundles a copy of `release/compose.yml`; rebuild after changing it. It needs the
-`jample-web` image (`bin/build-release`) until images are published to a registry. When
-`JAMPLE_IMAGE` is a registry path (it contains a `/`), the app pulls it on every start: a
-download the first time, and an update check, capped at a minute, after that.
+`build-runtime.sh` builds everything the server needs into `macapp/build/runtime/` (gitignored):
 
-## Settings
+| Folder | What |
+|---|---|
+| `ruby/` | Ruby 3.4.7 from the official tarball, relocatable |
+| `app/` | a copy of `api/`, gems vendored without the dev/test groups, the React UI in `public/` |
+| `tools/` | a minimal LGPL ffmpeg and aubio (aubioonset, aubiotrack, jample_tempo), built from source |
+| `lib/` | Homebrew's openssl and libyaml, which Ruby links, rewritten to load from here |
+| `LICENSES/` | licence texts for what ships, and a README listing the components |
+| `bin/jample-server` | `jample-server` serves, `jample-server import` imports |
 
-`~/Library/Application Support/Jample/jample.env`, the same keys as
-`release/jample.env.example`, plus `JAMPLE_PROJECT` (compose project name, default `jample`).
-File > Show Settings File in Finder opens it. File > Show Server Log saves the last 500 lines of
-the server log next to it.
+`build.sh` copies the runtime into the app without what's only needed to build it (Ruby's
+headers and static library, caches, gems' test and doc folders, gems Jample never loads), and
+copies `m4l/JampleThin.amxd` and `m4l/jample_reveal.js` into `Contents/Resources/MaxDevice`.
+The app is about 112 MB.
+
+Sources are downloaded once into `macapp/build/src` and checked against SHA-256 sums in the
+script. The runtime can be copied anywhere and writes nothing inside itself, so it works from a
+signed, read-only app. Steps can be rerun on their own, e.g. `macapp/build-runtime.sh app ui`
+after changing the Rails app or the UI; then rebuild the app.
+
+The aubio tools in `tools/` decode audio with the bundled ffmpeg before analysing it, because
+macOS's own mp3 decoder (which aubio would otherwise use) places the start of some mp3s about
+12 ms differently from ffmpeg, and ffmpeg is what cuts the slices.
+
+## Settings and state
+
+Everything lives in `~/Library/Application Support/Jample/` (or `$JAMPLE_APP_DIR`):
+
+| File | What |
+|---|---|
+| `jample.env` | settings: `JAMPLE_MUSIC_DIR`, `JAMPLE_KEEP_DIR`, `JAMPLE_SLICES_DIR` (default `~/Music/Jample/slices`), `JAMPLE_PORT` (default 3000) |
+| `jample.sqlite3` | the library database |
+| `secret_key_base` | made on first start |
+| `server.log`, `server.previous.log` | the server's output, this run and the last |
+| `import.log` | the output of an import that failed |
+| `server.pid`, `cache/` | while running |
+
+File > Show Settings File in Finder opens the folder; File > Show Server Log opens `server.log`.
+The database starts empty; the import (⌘I, or automatic after choosing a folder) reads the whole
+music folder at about half a second per track.
+
+To start from the dev stack's library instead (every track, onset, tempo and soft delete):
+quit Jample.app, then
+
+```bash
+macapp/copy-dev-library.sh --to /path/to/music --set-music-dir
+```
+
+It reads `~/jample-data/development.sqlite3` without changing it, rewrites the container paths
+(`/host_music/...`) to the Mac folder, moves any database the app already has aside rather than
+deleting it, runs migrations with the app's runtime (`jample-server prepare`) and checks the
+counts and a sample of paths. `--help` lists the options; `JAMPLE_APP_DIR` points it at a test
+folder.
 
 ## Dev stack vs. Jample.app
 
-The development stack (`bin/dc`, `compose.yml` at the repo root, project `api`) and Jample.app's
-release stack (project `jample`) are separate: each has its own database, so switching between
-them loses nothing. But both serve on port 3000, and the Max for Live device only talks to
-port 3000, so only one can have it at a time. If the other one is running, the app shows
-"Port 3000 is already in use".
+The development stack (`bin/dc`) and Jample.app are separate: each has its own database. But
+both serve on port 3000, and the Max for Live device only talks to port 3000, so only one can
+have it at a time. If the dev stack is running, the app shows "Port 3000 is already in use".
 
 Taking turns (the Max device follows whichever is running):
 
@@ -53,33 +103,54 @@ Taking turns (the Max device follows whichever is running):
 bin/dc stop       # then open Jample.app
 ```
 
-Quit Jample.app (that stops its stack), then `bin/dc up -d` to go back to dev.
+Quit Jample.app (that stops its server), then `bin/dc up -d` to go back to dev.
 
-Running both at once: add `JAMPLE_PORT=3001` to the app's settings file (File > Show Settings
-File in Finder) and click Try Again. Dev keeps 3000 and the Max device; the app's UI works on
-3001 but Max won't reach it.
-
-The app's database starts empty; its import (⌘I, or automatic after choosing a folder) reads
-the whole music folder at about half a second per track.
+Running both at once: add `JAMPLE_PORT=3001` to the app's settings file and click Try Again.
+Dev keeps 3000 and the Max device; the app's UI works on 3001 but Max won't reach it.
 
 ## Testing beside the development stack
 
-To test a build without touching your real app settings, give it its own settings folder, port
-and project:
+To test a build without touching your real app settings, give it its own folder and port:
 
 ```bash
 mkdir -p /tmp/jample-app-test
-printf 'JAMPLE_PORT=3001\nJAMPLE_PROJECT=jample-macapp-test\n' > /tmp/jample-app-test/jample.env
+printf 'JAMPLE_PORT=3001\n' > /tmp/jample-app-test/jample.env
 JAMPLE_APP_DIR=/tmp/jample-app-test macapp/build/Jample.app/Contents/MacOS/Jample
 ```
 
-A debug build (`CONFIG=debug macapp/build.sh`) adds signal hooks for scripted checks, see
-`Sources/Jample/DebugHooks.swift`. Release builds don't include them.
+`JAMPLE_RUNTIME_DIR` points the app (and `build.sh`) at another runtime folder. A debug build
+(`CONFIG=debug macapp/build.sh`) adds signal hooks for scripted checks: a window screenshot,
+setting the music folder, and quitting; see `Sources/Jample/DebugHooks.swift`. Release builds
+don't include them.
 
 ## Signing and distribution
 
 The build is ad-hoc signed only, which is enough to run it on the Mac that built it. Copied to
 another Mac it will be blocked by Gatekeeper (right-click > Open, or
-`xattr -dr com.apple.quarantine Jample.app`). Distributing it properly needs an Apple Developer
-account ($99/year): sign with a Developer ID Application certificate using the hardened runtime,
-then notarize with `xcrun notarytool` and staple the ticket. None of that is set up here.
+`xattr -dr com.apple.quarantine Jample.app`).
+
+Shipping it as a download (Phase 5 of the native-app plan) needs:
+
+- **An Apple Developer Program membership** ($99/year) and a **Developer ID Application**
+  certificate in the login keychain (`security find-identity -v -p codesigning`).
+- **Notary credentials**, saved once:
+  `xcrun notarytool store-credentials jample-notary --apple-id <id> --team-id <TEAMID>` with an
+  app-specific password.
+- **Signing inside out with the hardened runtime**: each of the ~240 Mach-O files in
+  `Contents/Resources/runtime` (Ruby, its extensions and gems' `.bundle`s, openssl/libyaml,
+  ffmpeg and the aubio tools) gets `codesign --options runtime --timestamp`, then the app. The
+  shell scripts in the runtime are sealed as resources by the app's signature.
+- **Entitlements: none expected** (`Support/Jample.entitlements` is empty). The bundled Ruby has
+  no JIT (built without YJIT), so no `allow-jit`; ffi and fiddle aren't loaded in production, so
+  no `allow-unsigned-executable-memory`; and everything is signed with one Team ID, so library
+  validation passes without `disable-library-validation`. If a signed build fails to start, the
+  server log (File > Show Server Log) or Console will name the library or exception.
+- **A DMG** (the app plus an Applications link), signed, submitted with `xcrun notarytool submit
+  --wait`, then stapled (`xcrun stapler staple`) so it opens offline.
+
+`macapp/sign-and-notarize.sh IDENTITY NOTARY_PROFILE` does those steps; without both arguments it
+only prints its help. It hasn't been run yet (no certificate), so expect to adjust it the first
+time. Build a release app first (`macapp/build.sh`, not `CONFIG=debug`).
+
+Signing modifies the files in place and invalidates nothing the app relies on: the runtime is
+read-only at run time and finds everything relative to itself.

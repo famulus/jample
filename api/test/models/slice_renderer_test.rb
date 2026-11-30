@@ -1,5 +1,4 @@
 require "test_helper"
-require "open3"
 
 class SliceRendererTest < ActiveSupport::TestCase
   FILES = Rails.root.join("test/fixtures/files")
@@ -7,12 +6,38 @@ class SliceRendererTest < ActiveSupport::TestCase
   setup { @dir = Dir.mktmpdir("slices") }
   teardown { FileUtils.rm_rf(@dir) }
 
+  # The test reads and writes WAVs itself rather than with ffprobe or extra ffmpeg formats, so
+  # it passes with the minimal ffmpeg the Mac app bundles (see macapp/build-runtime.sh).
   def probe(path)
-    out, = Open3.capture3("ffprobe", "-v", "error", "-select_streams", "a:0",
-                          "-show_entries", "stream=sample_rate,channels,codec_name:format=duration",
-                          "-of", "json", path)
-    json = JSON.parse(out)
-    json["streams"].first.merge("duration" => json["format"]["duration"].to_f)
+    wav = read_wav(path)
+    { "codec_name" => (wav[:format] == 1 && wav[:bits] == 16 ? "pcm_s16le" : "other"),
+      "channels" => wav[:channels], "sample_rate" => wav[:rate].to_s,
+      "duration" => wav[:samples].size.to_f / wav[:channels] / wav[:rate] }
+  end
+
+  # A canonical PCM WAV: the fmt chunk, then data (other chunks, like ffmpeg's LIST, are skipped).
+  def read_wav(path)
+    data = File.binread(path)
+    raise "not a WAV: #{path}" unless data[0, 4] == "RIFF" && data[8, 4] == "WAVE"
+
+    wav = {}
+    pos = 12
+    while pos + 8 <= data.bytesize
+      id, size = data[pos, 8].unpack("a4V")
+      body = data[pos + 8, size]
+      case id
+      when "fmt " then wav[:format], wav[:channels], wav[:rate], _, _, wav[:bits] = body.unpack("vvVVvv")
+      when "data" then wav[:samples] = body.unpack("s<*")
+      end
+      pos += 8 + size + (size % 2)
+    end
+    wav
+  end
+
+  def write_wav(path, samples, rate:)
+    data = samples.pack("s<*")
+    File.binwrite(path, ["RIFF", 36 + data.bytesize, "WAVE", "fmt ", 16, 1, 1, rate, rate * 2, 2, 16,
+                         "data", data.bytesize].pack("a4Va4a4VvvVVvva4V") + data)
   end
 
   def render(name, start: 10.0, duration: 1.2)
@@ -42,11 +67,10 @@ class SliceRendererTest < ActiveSupport::TestCase
   test "fades the first and last samples to silence" do
     # A loud constant tone, so any cut without a fade starts and ends far from zero.
     tone = File.join(@dir, "tone.wav")
-    Open3.capture2("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=50:sample_rate=44100:duration=2",
-                   "-af", "volume=20dB", tone)
+    write_wav(tone, (0...88_200).map { |i| (30_000 * Math.sin(2 * Math::PI * 50 * i / 44_100.0)).round },
+              rate: 44_100)
     path = SliceRenderer.render(source: tone, start: 0.505, duration: 0.5, out: File.join(@dir, "cut.wav"))
-    pcm, = Open3.capture2("ffmpeg", "-v", "error", "-i", path, "-f", "s16le", "-", binmode: true)
-    samples = pcm.unpack("s<*")
+    samples = read_wav(path)[:samples]
     assert samples.first(2).all? { |s| s.abs < 1000 }, "start not faded: #{samples.first(2)}"
     assert samples.last(2).all? { |s| s.abs < 1000 }, "end not faded: #{samples.last(2)}"
     assert_operator samples.map(&:abs).max, :>, 10_000, "tone should be loud between the fades"

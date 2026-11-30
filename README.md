@@ -14,14 +14,33 @@ It's built for digging and happy accidents rather than careful sample prep:
   onset, until it sits right.
 - **Keep** saves the slice you like as a WAV (in `~/Music/jample_slices` by default) and shows
   it in Finder, ready to drop into a track.
-- The web UI (http://localhost:3000 in the release stack) lets you browse and search your
+- The web UI (http://localhost:3000, also inside Jample.app) lets you browse and search your
   library, including by tempo, e.g. `funk ~120bpm`.
-- **Jample.app** is a small Mac app that starts and stops everything for you, picks your
-  music folder and imports new music, so musicians never need a terminal. See
-  `macapp/README.md` and `release/README.md`.
 
-Your music folder is only ever read, never changed. Everything else in this README is about
-developing Jample.
+Your music folder is only ever read, never changed.
+
+## Installing Jample (musicians)
+
+You need an Apple Silicon Mac and Ableton Live with Max for Live. Nothing else: no Docker, no
+terminal.
+
+1. Download **Jample.app** and drag it to your Applications folder.
+2. Open it. On first run it asks for your music folder, then imports it: it reads every track
+   once to find its onsets and tempo, at about half a second per track. You can play as soon as
+   some tracks are in, and File > Import New Music picks up tracks you add later.
+3. Choose **File > Install Ableton Device…**. It puts JampleThin into Live's User Library
+   (Presets > Instruments > Max Instrument).
+4. In Live, drag JampleThin from the browser onto a MIDI track and press **Rnd**.
+
+Jample.app has to be open while you play: it runs the Jample server the device talks to.
+Quitting it stops the server; your library and settings are kept. More in `macapp/README.md`.
+
+> Downloads aren't signed and notarized yet, so for now Jample.app has to be built from this
+> repository (`macapp/README.md`) and opened with right-click > Open the first time.
+
+The Docker release in `release/` is an older way to run Jample and is now for developers only.
+
+Everything else in this README is about developing Jample.
 
 ---
 
@@ -116,7 +135,11 @@ the test environment at development, so `api/config/test_database.rb` swaps the 
 
 ---
 
-## 📦 Building a Release Image
+## 📦 Building a Release Image (developers only)
+
+Jample.app (`macapp/`) is how musicians install Jample. The Docker release image below predates
+it and is kept for developers: testing a production build in a container, or running Jample on
+a machine without the app.
 
 The dev stack above reads your source files live. The release stack in `release/` is what
 musicians run: a prebuilt image with Rails in production mode and the React UI built in, so it
@@ -163,9 +186,9 @@ The Max device only talks to port 3000, so test the release on 3001 with curl or
 
 ### 4. Publish to a registry
 
-Until an image is published, only a Mac that has run `bin/build-release` can run Jample. Publishing
-puts it on the GitHub Container Registry as `ghcr.io/famulus/jample-web`, and Jample.app then
-downloads it on first start and checks for a newer one on each start after that.
+Until an image is published, only a Mac that has run `bin/build-release` can run the Docker
+release. Publishing puts it on the GitHub Container Registry as `ghcr.io/famulus/jample-web`.
+(Jample.app doesn't use the image: it bundles its own server, see `macapp/README.md`.)
 
 The setup is done; publishing is these steps, the first time:
 
@@ -179,14 +202,12 @@ The setup is done; publishing is these steps, the first time:
 2. **Make the package public**: GitHub > your profile > Packages > jample-web > Package
    settings > Change visibility. New packages start private, which would make every user log in.
 3. **Make it the default**: in `release/compose.yml`, change `${JAMPLE_IMAGE:-jample-web}` to
-   `${JAMPLE_IMAGE:-ghcr.io/famulus/jample-web}`, set the same default in `image` in
-   `macapp/Sources/Jample/Config.swift`, and rebuild the app (`macapp/build.sh`). Developers
-   who want their local build can still set `JAMPLE_IMAGE=jample-web` in their settings file.
+   `${JAMPLE_IMAGE:-ghcr.io/famulus/jample-web}`. Developers who want their local build can
+   still set `JAMPLE_IMAGE=jample-web` in `jample.env`.
 
-For later releases, repeat step 1 with a new version. Jample.app pulls `latest` on every start
-(capped at a minute when it already has an image, so an offline start still works); `release/`
-users run `docker compose --env-file jample.env pull` followed by `up -d`. Images are Apple
-Silicon only for now, because `api/Gemfile.lock` lists only the `aarch64-linux` platform.
+For later releases, repeat step 1 with a new version; `release/` users run
+`docker compose --env-file jample.env pull` followed by `up -d`. Images are Apple Silicon only
+for now, because `api/Gemfile.lock` lists only `aarch64-linux` among the Linux platforms.
 
 See `release/README.md` for the musician-facing instructions.
 

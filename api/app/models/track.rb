@@ -62,9 +62,12 @@ class Track  < ApplicationRecord
   def self.import_tracks
     # Same set as `find MUSIC_DIR -name *.mp3`: case-sensitive (Linux), but Dir.glob also skips
     # dotfiles and hidden folders (e.g. macOS "._" resource forks). `base:` keeps glob
-    # characters in MUSIC_DIR itself from being interpreted.
+    # characters in MUSIC_DIR itself from being interpreted. On a case-insensitive disk (macOS)
+    # Dir.glob also matches ".MP3", so the extension is checked again to keep the same set.
     raise "MUSIC_DIR is not set" if MUSIC_DIR.blank?
-    tracks_array = Dir.glob("**/*.mp3", base: MUSIC_DIR).map { |relative| File.join(MUSIC_DIR, relative) }
+    tracks_array = Dir.glob("**/*.mp3", base: MUSIC_DIR)
+                      .select { |relative| relative.end_with?(".mp3") }
+                      .map { |relative| File.join(MUSIC_DIR, relative) }
 
     database_tracks  = Track.pluck :path_and_file
 
@@ -166,18 +169,26 @@ class Track  < ApplicationRecord
   # this share of gaps agreeing with the median, bpm_from_beats returns nil.
   MIN_STEADY_FRACTION = 0.5
 
-  # Runs aubio's beat tracker (script/aubio_tempo.py, the same tracker as aubiotrack) and stores
+  # Runs aubio's beat tracker (Track.tempo_command, the same tracker as aubiotrack) and stores
   # the beat times, aubio's confidence and the tempo the beats imply.
   # beat_times is nil until the track has been analysed, and [] when the analysis failed.
   # bpm is nil when the analysis failed, found too few beats, or wasn't confident.
   def detect_tempo
     return unless beat_times.nil?
 
-    result = parse_tempo_output(run_aubio("python3", TEMPO_SCRIPT, path_and_file.to_s, label: "aubio_tempo"))
+    result = parse_tempo_output(run_aubio(*Track.tempo_command, path_and_file.to_s, label: "aubio_tempo"))
     self.beat_times = result ? result["beats"] : []
     self.tempo_confidence = result&.dig("confidence")
     self.bpm = Track.bpm_from_beats(beat_times) if confident_tempo?
     save
+  end
+
+  # The beat tracker to run, as argv without the file path. JAMPLE_TEMPO_CMD names the
+  # tools/jample_tempo binary (the native Mac app sets it, having no Python); otherwise the
+  # Python script, as in the Docker images. Both print the same JSON.
+  def self.tempo_command
+    cmd = ENV["JAMPLE_TEMPO_CMD"].to_s.strip
+    cmd.empty? ? ["python3", TEMPO_SCRIPT] : [cmd]
   end
 
   def confident_tempo?
@@ -259,7 +270,14 @@ class Track  < ApplicationRecord
 
   # The track's path on the Mac, formatted for a Max message (see Track.max_escape).
   def native_path_name
-    Track.max_escape(path_and_file.sub(/\A#{Regexp.escape(MUSIC_DIR.to_s)}/, HOST_MUSIC_DIR.to_s))
+    Track.max_escape(Track.host_path(path_and_file))
+  end
+
+  # A path under music_dir (the library as Rails sees it) rewritten to the same file under
+  # host_music_dir (as the Mac sees it). In Docker these differ; in the native Mac app they are
+  # the same folder and the path comes back unchanged.
+  def self.host_path(path, music_dir: MUSIC_DIR, host_music_dir: HOST_MUSIC_DIR)
+    path.sub(/\A#{Regexp.escape(music_dir.to_s)}/) { host_music_dir.to_s }
   end
 
   # Paths sent to Max are not shell commands, so Shellwords.escape is wrong there: Max turns
