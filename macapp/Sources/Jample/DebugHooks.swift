@@ -7,6 +7,7 @@ import WebKit
 ///   kill -USR2 <pid>   sets the music folder to the path in $JAMPLE_DEBUG_DIR/music_dir,
 ///                      as if picked in the folder panel
 ///   kill -INT <pid>    quits as File > Quit does (stops the server first)
+///   kill -ALRM <pid>   closes the window as its close button does (which also quits)
 ///   kill -HUP <pid>    runs File > Install Ableton Device…; the replace question is answered by
 ///                      $JAMPLE_DEBUG_DIR/replace_device ("replace" or "cancel") if that file
 ///                      exists, and the files it would show in Finder are written to
@@ -18,11 +19,16 @@ enum DebugHooks {
     static func install(window: NSWindow, webView: WKWebView, setMusicFolder: @escaping (String) -> Void) {
         guard let dir = ProcessInfo.processInfo.environment["JAMPLE_DEBUG_DIR"] else { return }
         let base = URL(fileURLWithPath: dir)
-        on(SIGUSR1) { snapshot(window: window, webView: webView, to: base.appendingPathComponent("window.png")) }
+        // Weak, so these hooks don't keep the window alive longer than a release build would.
+        on(SIGUSR1) { [weak window, weak webView] in
+            guard let window, let webView else { return }
+            snapshot(window: window, webView: webView, to: base.appendingPathComponent("window.png"))
+        }
         // Not NSApp.terminate directly: inside this main-queue callback the main queue can't run the
         // task that answers .terminateLater, so quitting would hang. A run-loop perform is outside it.
         on(SIGINT) { RunLoop.main.perform { NSApp.terminate(nil) } }
-        on(SIGHUP) { DeviceInstaller.run(window: window) }
+        on(SIGALRM) { [weak window] in RunLoop.main.perform { window?.performClose(nil) } }
+        on(SIGHUP) { [weak window] in if let window { DeviceInstaller.run(window: window) } }
         on(SIGUSR2) {
             if let path = try? String(contentsOf: base.appendingPathComponent("music_dir"), encoding: .utf8) {
                 setMusicFolder(path.trimmingCharacters(in: .whitespacesAndNewlines))

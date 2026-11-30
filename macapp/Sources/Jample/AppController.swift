@@ -41,6 +41,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
+        // We keep a strong reference, so AppKit mustn't also release the window when it closes.
+        // (It does by default for windows made in code; quitting then touched a freed window.)
+        window.isReleasedWhenClosed = false
         window.title = "Jample"
         window.minSize = NSSize(width: 720, height: 480)
         window.delegate = self
