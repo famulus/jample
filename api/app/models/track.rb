@@ -166,18 +166,26 @@ class Track  < ApplicationRecord
   # this share of gaps agreeing with the median, bpm_from_beats returns nil.
   MIN_STEADY_FRACTION = 0.5
 
-  # Runs aubio's beat tracker (script/aubio_tempo.py, the same tracker as aubiotrack) and stores
+  # Runs aubio's beat tracker (Track.tempo_command, the same tracker as aubiotrack) and stores
   # the beat times, aubio's confidence and the tempo the beats imply.
   # beat_times is nil until the track has been analysed, and [] when the analysis failed.
   # bpm is nil when the analysis failed, found too few beats, or wasn't confident.
   def detect_tempo
     return unless beat_times.nil?
 
-    result = parse_tempo_output(run_aubio("python3", TEMPO_SCRIPT, path_and_file.to_s, label: "aubio_tempo"))
+    result = parse_tempo_output(run_aubio(*Track.tempo_command, path_and_file.to_s, label: "aubio_tempo"))
     self.beat_times = result ? result["beats"] : []
     self.tempo_confidence = result&.dig("confidence")
     self.bpm = Track.bpm_from_beats(beat_times) if confident_tempo?
     save
+  end
+
+  # The beat tracker to run, as argv without the file path. JAMPLE_TEMPO_CMD names the
+  # tools/jample_tempo binary (the native Mac app sets it, having no Python); otherwise the
+  # Python script, as in the Docker images. Both print the same JSON.
+  def self.tempo_command
+    cmd = ENV["JAMPLE_TEMPO_CMD"].to_s.strip
+    cmd.empty? ? ["python3", TEMPO_SCRIPT] : [cmd]
   end
 
   def confident_tempo?

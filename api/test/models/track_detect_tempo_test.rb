@@ -156,4 +156,48 @@ class TrackDetectTempoTest < ActiveSupport::TestCase
     times += beats(200, count: 48, start: times.last + 0.3).map(&:to_f)
     refute_nil Track.bpm_from_beats(times)
   end
+  def with_env(name, value)
+    old = ENV[name]
+    ENV[name] = value
+    yield
+  ensure
+    ENV[name] = old
+  end
+
+  test "tempo_command runs the Python script when JAMPLE_TEMPO_CMD is unset or blank" do
+    [nil, "", "  "].each do |value|
+      with_env("JAMPLE_TEMPO_CMD", value) do
+        assert_equal ["python3", Track::TEMPO_SCRIPT], Track.tempo_command
+      end
+    end
+  end
+
+  test "tempo_command runs the binary JAMPLE_TEMPO_CMD names" do
+    with_env("JAMPLE_TEMPO_CMD", "/opt/jample/tools/jample_tempo") do
+      assert_equal ["/opt/jample/tools/jample_tempo"], Track.tempo_command
+    end
+  end
+
+  test "detect_tempo uses JAMPLE_TEMPO_CMD and passes it the track path" do
+    Dir.mktmpdir do |dir|
+      log = File.join(dir, "args")
+      fake = File.join(dir, "fake tempo")
+      beats = (0...16).map { |i| %("#{format('%.6f', i * 0.5)}") }.join(", ")
+      File.write(fake, <<~SH)
+        #!/bin/sh
+        printf '%s' "$1" > #{Shellwords.escape(log)}
+        echo '{"beats": [#{beats}], "confidence": 0.9}'
+      SH
+      File.chmod(0o755, fake)
+      track = track_for("drum loop 120 bpm.mp3")
+
+      with_env("JAMPLE_TEMPO_CMD", fake) { track.detect_tempo }
+      track.reload
+
+      assert_equal track.path_and_file, File.read(log)
+      assert_equal 16, track.beat_times.size
+      assert_in_delta 0.9, track.tempo_confidence, 0.0001
+      assert_in_delta 120.0, track.bpm.to_f, 0.05
+    end
+  end
 end
