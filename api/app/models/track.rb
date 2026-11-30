@@ -62,9 +62,12 @@ class Track  < ApplicationRecord
   def self.import_tracks
     # Same set as `find MUSIC_DIR -name *.mp3`: case-sensitive (Linux), but Dir.glob also skips
     # dotfiles and hidden folders (e.g. macOS "._" resource forks). `base:` keeps glob
-    # characters in MUSIC_DIR itself from being interpreted.
+    # characters in MUSIC_DIR itself from being interpreted. On a case-insensitive disk (macOS)
+    # Dir.glob also matches ".MP3", so the extension is checked again to keep the same set.
     raise "MUSIC_DIR is not set" if MUSIC_DIR.blank?
-    tracks_array = Dir.glob("**/*.mp3", base: MUSIC_DIR).map { |relative| File.join(MUSIC_DIR, relative) }
+    tracks_array = Dir.glob("**/*.mp3", base: MUSIC_DIR)
+                      .select { |relative| relative.end_with?(".mp3") }
+                      .map { |relative| File.join(MUSIC_DIR, relative) }
 
     database_tracks  = Track.pluck :path_and_file
 

@@ -145,7 +145,7 @@ class M4lControllerTest < ActionDispatch::IntegrationTest
 
   test "each change renders a new file name so Max never reuses a stale buffer" do
     a = m4l("random")["load"].last
-    b = m4l("grow")["load"].last
+    b = m4l("shrink")["load"].last # grow fails when random picks the last window
     c = m4l("nudge_later")["load"].last
     assert_equal 3, [a, b, c].uniq.size
   end
