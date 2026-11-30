@@ -29,7 +29,21 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Jample"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Support/Info.plist > "$APP/Contents/Info.plist"
-rsync -a --delete "$RUNTIME/" "$APP/Contents/Resources/runtime/"
+# Trimmed on the way in: what's only needed to compile native gems (Ruby's headers and static
+# library), caches, the test/spec/doc folders of gems, and gems Ruby ships that Jample never
+# loads. macapp/build/runtime keeps all of it, so its gems step can still build extensions.
+UNUSED_RUBY_GEMS=(rbs typeprof debug test-unit power_assert repl_type_completor)
+TRIM=(--exclude='/ruby/include/' --exclude='/ruby/lib/libruby*-static.a' --exclude='/ruby/lib/pkgconfig/'
+      --exclude='/ruby/share/' --exclude='/ruby/lib/ruby/gems/*/cache/'
+      --exclude='/app/vendor/bundle/ruby/*/gems/*/test/' --exclude='/app/vendor/bundle/ruby/*/gems/*/spec/'
+      --exclude='/app/vendor/bundle/ruby/*/gems/*/doc/' --exclude='/app/vendor/bundle/ruby/*/gems/*/docs/')
+for gem in "${UNUSED_RUBY_GEMS[@]}"; do
+  TRIM+=(--exclude="/ruby/lib/ruby/gems/*/gems/$gem-[0-9]*/"
+         --exclude="/ruby/lib/ruby/gems/*/specifications/$gem-[0-9]*.gemspec"
+         --exclude="/ruby/lib/ruby/gems/*/extensions/*/*/$gem-[0-9]*/")
+done
+TRIM+=(--exclude='/ruby/bin/rbs' --exclude='/ruby/bin/typeprof' --exclude='/ruby/bin/rdbg')
+rsync -a --delete --delete-excluded "${TRIM[@]}" "$RUNTIME/" "$APP/Contents/Resources/runtime/"
 # The Max for Live device, for File > Install Ableton Device…. The .js must stay next to the .amxd.
 mkdir -p "$APP/Contents/Resources/MaxDevice"
 cp "$ROOT/m4l/JampleThin.amxd" "$ROOT/m4l/jample_reveal.js" "$APP/Contents/Resources/MaxDevice/"
