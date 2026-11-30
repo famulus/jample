@@ -155,7 +155,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
         phase = .running
         status("Starting Jample…", detail: "Loading…", busy: true)
-        webView.load(URLRequest(url: config.url))
+        // Skip WebKit's disk cache for the page itself: Rails sends index.html without
+        // Cache-Control, so WebKit may reuse a copy from an earlier build and keep loading that
+        // build's UI. The hashed assets it points at stay cacheable.
+        webView.load(URLRequest(url: config.url, cachePolicy: .reloadIgnoringLocalCacheData))
         if importAfter { startImport() }
     }
 
