@@ -18,6 +18,9 @@ The web UI uses `set_filter`, `get_recent_tracks` and `delete_filtered_tracks` (
 
 `compose.yml` is at the repo root (project name `api`); the Dockerfiles are in `api/` and
 `frontend/`. Never install Ruby gems or npm packages on the Mac; run everything in the containers.
+Exception: the native Mac app's runtime. Its Ruby, gems and tools are built only into
+`macapp/build/runtime/` (gitignored, safe to delete) by the `macapp/` scripts, never into the
+system Ruby or `~`. Homebrew may provide ffmpeg, aubio, libyaml and pkg-config for that build.
 
 Always use the wrapper `bin/dc` (it runs `docker compose --env-file api/.env` from the repo root;
 plain `docker compose` would miss the variables in `api/.env`). The dev database is the SQLite
