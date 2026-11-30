@@ -28,7 +28,9 @@ macapp/build.sh --open     # build and launch
 ```
 
 The app bundles a copy of `release/compose.yml`; rebuild after changing it. It needs the
-`jample-web` image (`bin/build-release`) until images are published to a registry.
+`jample-web` image (`bin/build-release`) until images are published to a registry. When
+`JAMPLE_IMAGE` is a registry path (it contains a `/`), the app pulls it on every start: a
+download the first time, and an update check, capped at a minute, after that.
 
 ## Settings
 

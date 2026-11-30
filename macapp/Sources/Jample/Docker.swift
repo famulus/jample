@@ -54,6 +54,20 @@ struct Stack {
         await docker(["image", "inspect", "--format", "{{.Id}}", image]).run().ok
     }
 
+    /// Pulls the stack's image from its registry. With a timeout, gives up after that many seconds
+    /// and reports failure, so a slow network can't hold up a start that already has an image.
+    func pull(config: StackConfig, timeout: TimeInterval?) async -> CommandResult {
+        let command = compose(["pull", "--quiet"], config: config)
+        guard let timeout else { return await command.run() }
+        let timer = Task {
+            try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+            if !Task.isCancelled { command.terminate() }
+        }
+        let result = await command.run()
+        timer.cancel()
+        return result
+    }
+
     /// Polls the web server until it answers with anything but a server error.
     func waitForServer(_ url: URL, timeout: TimeInterval) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
@@ -78,6 +92,15 @@ func friendlyComposeError(_ output: String, port: Int) -> (String, String) {
     if lower.contains("port is already allocated") || lower.contains("address already in use") {
         return ("Port \(port) is already in use",
                 "Another copy of Jample, or the Jample development stack, may be running. Stop it and click Try Again.")
+    }
+    if lower.contains("no such host") || lower.contains("network is unreachable") || lower.contains("i/o timeout")
+        || lower.contains("tls handshake timeout") {
+        return ("Jample can't reach the internet",
+                "The first start downloads the Jample server. Check your internet connection and click Try Again.")
+    }
+    if lower.contains("unauthorized") || lower.contains("denied: ") {
+        return ("Docker was refused the Jample server",
+                "The image named in your settings is private or misspelled. Check JAMPLE_IMAGE in the settings file.")
     }
     if lower.contains("pull access denied") || lower.contains("manifest unknown") || lower.contains("not found") && lower.contains("image") {
         return ("The Jample server image isn't available",

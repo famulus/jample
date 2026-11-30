@@ -49,7 +49,12 @@ RUN bundle exec bootsnap precompile app/ lib/
 # --- 4. Final image ---------------------------------------------------------------------------
 FROM base
 ARG JAMPLE_VERSION=dev
+# image.source links a package published to ghcr.io to the GitHub repository (README, visibility,
+# Actions access). Keep it in step with the repo's URL.
 LABEL org.opencontainers.image.title="Jample" \
+      org.opencontainers.image.description="Jample server: Rails API and web UI for the JampleThin Max for Live sampler" \
+      org.opencontainers.image.source="https://github.com/famulus/jample" \
+      org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${JAMPLE_VERSION}"
 ENV JAMPLE_VERSION=${JAMPLE_VERSION}
 

@@ -161,17 +161,32 @@ curl localhost:3001/m4l/random/1
 
 The Max device only talks to port 3000, so test the release on 3001 with curl or the browser.
 
-### 4. Publish (optional)
+### 4. Publish to a registry
 
-To share images through a registry, log in with `docker login`, then:
+Until an image is published, only a Mac that has run `bin/build-release` can run Jample. Publishing
+puts it on the GitHub Container Registry as `ghcr.io/famulus/jample-web`, and Jample.app then
+downloads it on first start and checks for a newer one on each start after that.
 
-```bash
-JAMPLE_IMAGE=ghcr.io/<owner>/jample-web bin/build-release 0.1.0 --push
-```
+The setup is done; publishing is these steps, the first time:
 
-Set the same `JAMPLE_IMAGE` (and `JAMPLE_VERSION`) in `jample.env`; users then update with
-`docker compose --env-file jample.env pull` followed by `up -d`. Images are Apple Silicon only
-for now, because `api/Gemfile.lock` lists only the `aarch64-linux` platform.
+1. **Push the image**, either way:
+   - From GitHub: Actions > Release image > Run workflow, and enter a version such as `0.1.0`
+     (`.github/workflows/release-image.yml`, no token needed).
+   - From this Mac: create a classic personal access token with the `write:packages` scope,
+     `docker login ghcr.io -u <your GitHub username>` with the token as the password, then
+     `JAMPLE_IMAGE=ghcr.io/famulus/jample-web bin/build-release 0.1.0 --push`. It refuses to
+     push from a tree with uncommitted changes.
+2. **Make the package public**: GitHub > your profile > Packages > jample-web > Package
+   settings > Change visibility. New packages start private, which would make every user log in.
+3. **Make it the default**: in `release/compose.yml`, change `${JAMPLE_IMAGE:-jample-web}` to
+   `${JAMPLE_IMAGE:-ghcr.io/famulus/jample-web}`, set the same default in `image` in
+   `macapp/Sources/Jample/Config.swift`, and rebuild the app (`macapp/build.sh`). Developers
+   who want their local build can still set `JAMPLE_IMAGE=jample-web` in their settings file.
+
+For later releases, repeat step 1 with a new version. Jample.app pulls `latest` on every start
+(capped at a minute when it already has an image, so an offline start still works); `release/`
+users run `docker compose --env-file jample.env pull` followed by `up -d`. Images are Apple
+Silicon only for now, because `api/Gemfile.lock` lists only the `aarch64-linux` platform.
 
 See `release/README.md` for the musician-facing instructions.
 

@@ -58,7 +58,7 @@ run `up -d` again. Tracks with no clear beat have no BPM and never match.
 ## Updating
 
 ```bash
-docker compose --env-file jample.env pull     # once images are published to a registry
+docker compose --env-file jample.env pull     # fetches the newest published image
 docker compose --env-file jample.env up -d
 ```
 
@@ -96,9 +96,8 @@ bin/build-release            # builds jample-web:latest and jample-web:<git comm
 
 The image is built from `api/Dockerfile.release` (Rails in production mode, the React UI built
 into `public/`, only ffmpeg and aubio as system tools). `api/Dockerfile.release.dockerignore`
-keeps `api/.env` and local data out of it. To publish, set `JAMPLE_IMAGE` to a registry path and
-add `--push` (see the comments in `bin/build-release`), then set the same `JAMPLE_IMAGE` in
-`jample.env`.
+keeps `api/.env` and local data out of it. Publishing to `ghcr.io/famulus/jample-web` is
+described under "Publish to a registry" in the main README.
 
 To try it next to the development stack, which already uses port 3000, set `JAMPLE_PORT=3001`
 and a different project name: `docker compose -p jample-try --env-file jample.env up -d`. The

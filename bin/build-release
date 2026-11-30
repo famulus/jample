@@ -3,7 +3,7 @@
 #
 #   bin/build-release                    # local build, tagged jample-web:latest and :<version>
 #   bin/build-release 0.1.0              # same, with an explicit version
-#   JAMPLE_IMAGE=ghcr.io/<owner>/jample-web bin/build-release 0.1.0 --push
+#   JAMPLE_IMAGE=ghcr.io/famulus/jample-web bin/build-release 0.1.0 --push
 #                                        # build for linux/arm64 and push to a registry
 #
 # The version defaults to the short git commit. --push needs `docker login` to the registry first.
@@ -28,6 +28,14 @@ done
 args=(--file "$ROOT/api/Dockerfile.release" --build-context "frontend=$ROOT/frontend" --build-arg "JAMPLE_VERSION=$VERSION"
       --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest")
 if [[ $PUSH == 1 ]]; then
+  # Pushing needs a registry path (ghcr.io/<owner>/jample-web), and a clean tree so the version
+  # tag names exactly what was built.
+  if [[ $IMAGE != */* ]]; then
+    echo "--push needs JAMPLE_IMAGE set to a registry path, e.g. ghcr.io/famulus/jample-web" >&2; exit 1
+  fi
+  if [[ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ]]; then
+    echo "Uncommitted changes in the repo; commit or stash them before publishing." >&2; exit 1
+  fi
   docker buildx build --platform "$PLATFORMS" "${args[@]}" --push "$ROOT/api"
 else
   docker buildx build "${args[@]}" --load "$ROOT/api"

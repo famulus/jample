@@ -1,0 +1,65 @@
+# Builds the Jample release image (api/Dockerfile.release) and pushes it to the GitHub Container
+# Registry as ghcr.io/<owner>/jample-web:<version> and :latest. The same build as
+# `bin/build-release <version> --push`, without needing a personal token or your Mac.
+#
+# Runs only when started by hand: Actions > Release image > Run workflow, then enter a version.
+# To publish on every version tag instead, add under `on:`
+#     push:
+#       tags: ["v*"]
+# and use the tag (github.ref_name) as the version.
+#
+# The first push creates the package as private. Make it public once (GitHub > your profile >
+# Packages > jample-web > Package settings > Change visibility) so Jample.app can download it
+# without a login.
+name: Release image
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag, e.g. 0.1.0"
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    # Images are linux/arm64 only (api/Gemfile.lock lists aarch64-linux). This builds under QEMU
+    # emulation, which is slow but works on any runner. On a public repo, `ubuntu-24.04-arm`
+    # builds natively and much faster; drop the QEMU step if you switch.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image name
+        id: image
+        # Registry paths must be lowercase.
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/jample-web" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: api
+          file: api/Dockerfile.release
+          build-contexts: frontend=frontend
+          build-args: JAMPLE_VERSION=${{ inputs.version }}
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ inputs.version }}
+            ${{ steps.image.outputs.name }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

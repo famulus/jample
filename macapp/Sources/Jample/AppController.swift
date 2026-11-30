@@ -151,16 +151,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             return fail("Jample is incomplete", detail: "compose.yml is missing from the app. Rebuild it with macapp/build.sh.")
         }
 
-        if !(await stack.imageExists(config.image)) {
-            if config.image.contains("/") {
-                status("Starting Jample…", detail: "Downloading the Jample server. This happens once and can take a few minutes.", busy: true)
-            } else {
-                return fail("The Jample server isn't installed",
-                            detail: "Docker has no image named \(config.image). Developers can build it with bin/build-release in the Jample repository.")
+        let haveImage = await stack.imageExists(config.image)
+        if config.image.contains("/") {
+            // A published image (registry/owner/name). Pull on every start so a new release reaches
+            // people who already have `latest`. With an image already here the check is capped at a
+            // minute, and a failure (offline, registry down) just starts the copy we have.
+            status("Starting Jample…",
+                   detail: haveImage ? "Checking for updates…" : "Downloading the Jample server. This happens once and can take a few minutes.",
+                   busy: true)
+            let pull = await stack.pull(config: config, timeout: haveImage ? 60 : nil)
+            if Task.isCancelled { return }
+            if !pull.ok && !haveImage {
+                let (title, detail) = friendlyComposeError(pull.output, port: config.port)
+                return fail(title, detail: detail, log: pull.output)
             }
-        } else {
-            status("Starting Jample…", detail: "Starting the server…", busy: true)
+        } else if !haveImage {
+            return fail("The Jample server isn't installed",
+                        detail: "Docker has no image named \(config.image). Developers can build it with bin/build-release in the Jample repository.")
         }
+        status("Starting Jample…", detail: "Starting the server…", busy: true)
 
         stackStarted = true
         let up = await stack.compose(["up", "-d", "--remove-orphans"], config: config).run()
