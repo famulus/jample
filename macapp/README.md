@@ -15,6 +15,10 @@ What it does:
 - Starts the server (`runtime/bin/jample-server` inside the app), shows "Starting Jample…" until
   it answers, then the UI. If the port is already taken (the dev stack, another copy) it says so
   before starting anything. If the server stops on its own, the window shows the end of its log.
+- File > Install Ableton Device… copies the bundled JampleThin.amxd and its jample_reveal.js
+  (they must stay together) into Live's User Library, `Presets/Instruments/Max Instrument`, or
+  into a folder you pick if there's no User Library, then shows them in Finder. A different
+  version already there is replaced only after asking.
 - File > Import New Music (⌘I) picks up new tracks. Quitting during an import asks first;
   tracks already imported are kept.
 - Quitting (or closing the window) stops the server: SIGTERM, then SIGKILL after 5 seconds. If
@@ -42,6 +46,11 @@ macapp/build.sh --open     # build and launch
 | `lib/` | Homebrew's openssl and libyaml, which Ruby links, rewritten to load from here |
 | `LICENSES/` | licence texts for what ships, and a README listing the components |
 | `bin/jample-server` | `jample-server` serves, `jample-server import` imports |
+
+`build.sh` copies the runtime into the app without what's only needed to build it (Ruby's
+headers and static library, caches, gems' test and doc folders, gems Jample never loads), and
+copies `m4l/JampleThin.amxd` and `m4l/jample_reveal.js` into `Contents/Resources/MaxDevice`.
+The app is about 112 MB.
 
 Sources are downloaded once into `macapp/build/src` and checked against SHA-256 sums in the
 script. The runtime can be copied anywhere and writes nothing inside itself, so it works from a
