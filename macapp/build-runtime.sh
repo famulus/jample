@@ -18,7 +18,8 @@
 #   lib/        openssl and libyaml from Homebrew, which Ruby links, with references rewritten
 #               to @loader_path
 #   LICENSES/   licence texts for what the runtime ships (see LICENSES/README)
-#   bin/jample-server   starts puma on 127.0.0.1 (see the comments in it)
+#   bin/jample-server   serves on 127.0.0.1 or imports (see the comments in it); writes only to
+#               its state folder, never inside the runtime
 #
 # Needs: Xcode Command Line Tools, Homebrew with `brew install libyaml openssl@3`, and the dev
 # stack's frontend container running (`bin/dc up -d`), which builds the UI. Source tarballs are
@@ -107,7 +108,9 @@ copy_app() {
     --exclude='/node_modules/' --exclude='/tools/jample_tempo' --exclude='/Dockerfile*' \
     --exclude='*.sqlite3*' --exclude='.DS_Store' \
     "$ROOT/api/" "$RT/app/"
-  mkdir -p "$RT/app/tmp" "$RT/app/log" "$RT/app/storage"
+  # The sync removes the built UI from public/; put back the last build, if any (see build_ui).
+  [[ -d "$SRC/ui" ]] && cp -R "$SRC/ui/." "$RT/app/public/"
+  return 0
 }
 
 install_gems() {
@@ -404,21 +407,24 @@ install_launcher() {
   mkdir -p "$RT/bin"
   cat > "$RT/bin/jample-server" <<'LAUNCHER'
 #!/bin/bash
-# Starts the Jample server from this runtime folder (built by macapp/build-runtime.sh).
+# Runs the Jample server from this runtime folder (built by macapp/build-runtime.sh). Jample.app
+# starts it; it also works from a terminal.
 #
-#   MUSIC_DIR=~/Music/library jample-server [extra rails server options]
+#   MUSIC_DIR=~/Music/library jample-server          # prepare the database, then serve
+#   MUSIC_DIR=~/Music/library jample-server import   # import new tracks from MUSIC_DIR
 #
 # Rails runs on the Mac, so each folder is the same on both sides (MUSIC_DIR == HOST_MUSIC_DIR,
-# and so on). Settings, all optional except MUSIC_DIR:
+# and so on). Nothing is written inside this folder, so it can live in a signed, read-only app.
+# Settings, all optional except MUSIC_DIR:
 #   JAMPLE_STATE_DIR  database, secret key, caches, pid (~/Library/Application Support/Jample)
 #   JAMPLE_PORT       default 3000; the server listens on 127.0.0.1 only
-#   SLICE_DIR         rendered slices for Max ($JAMPLE_STATE_DIR/slices)
+#   SLICE_DIR         rendered slices for Max (~/Music/Jample/slices)
 #   KEEP_DIR          where "keep" copies slices (~/Music/jample_slices)
 set -euo pipefail
 RT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE="${JAMPLE_STATE_DIR:-$HOME/Library/Application Support/Jample}"
 : "${MUSIC_DIR:?Set MUSIC_DIR to the music folder}"
-export SLICE_DIR="${SLICE_DIR:-$STATE/slices}"
+export SLICE_DIR="${SLICE_DIR:-$HOME/Music/Jample/slices}"
 export KEEP_DIR="${KEEP_DIR:-$HOME/Music/jample_slices}"
 export HOST_MUSIC_DIR="$MUSIC_DIR" HOST_SLICE_DIR="$SLICE_DIR" HOST_KEEP_DIR="$KEEP_DIR"
 export JAMPLE_DB_PATH="${JAMPLE_DB_PATH:-$STATE/jample.sqlite3}"
@@ -426,6 +432,7 @@ export JAMPLE_TEMPO_CMD="$RT/tools/jample_tempo"
 export PATH="$RT/tools:$RT/ruby/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 RAILS_LOG_LEVEL="${RAILS_LOG_LEVEL:-info}"
 export BUNDLE_GEMFILE="$RT/app/Gemfile" BOOTSNAP_CACHE_DIR="$STATE/cache"
+export PORT="${JAMPLE_PORT:-3000}" PIDFILE="$STATE/server.pid"
 unset GEM_HOME GEM_PATH BUNDLE_PATH BUNDLE_APP_CONFIG RUBYOPT RUBYLIB DATABASE_URL
 mkdir -p "$STATE" "$SLICE_DIR"
 
@@ -435,8 +442,21 @@ secret="$STATE/secret_key_base"
 export SECRET_KEY_BASE="$(cat "$secret")"
 
 cd "$RT/app"
-bin/rails db:prepare
-exec bin/rails server -b 127.0.0.1 -p "${JAMPLE_PORT:-3000}" -P "$STATE/server.pid" "$@"
+case "${1:-serve}" in
+  serve)
+    bin/rails db:prepare
+    # puma directly: `rails server` creates tmp/ in the app folder.
+    exec bundle exec puma -C config/puma.rb -b "tcp://127.0.0.1:$PORT"
+    ;;
+  import)
+    # $stdout.sync so progress lines arrive as they're printed.
+    exec bin/rails runner '$stdout.sync = true; Track.import_tracks'
+    ;;
+  *)
+    echo "usage: jample-server [serve|import]" >&2
+    exit 64
+    ;;
+esac
 LAUNCHER
   chmod +x "$RT/bin/jample-server"
 }
