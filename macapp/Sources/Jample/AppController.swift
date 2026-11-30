@@ -243,6 +243,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     @objc func importMusic(_ sender: Any?) { startImport() }
 
+    @objc func installDevice(_ sender: Any?) { DeviceInstaller.run(window: window) }
+
     private func startImport() {
         guard phase == .running, importCommand == nil, let server else { return }
         let cmd = server.importCommand()
@@ -307,6 +309,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         case #selector(importMusic(_:)): return phase == .running && importCommand == nil
         case #selector(openInBrowser(_:)): return phase == .running
         case #selector(showServerLog(_:)): return FileManager.default.fileExists(atPath: Paths.serverLog.path)
+        case #selector(installDevice(_:)): return DeviceInstaller.bundledFiles != nil
         case #selector(revealSettings(_:)): return FileManager.default.fileExists(atPath: Paths.envFile.path)
         default: return true
         }
@@ -371,6 +374,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         file.addItem(.separator())
         file.addItem(withTitle: "Choose Kept Slices Folder…", action: #selector(chooseKeepFolder(_:)), keyEquivalent: "")
         file.addItem(withTitle: "Show Kept Slices in Finder", action: #selector(revealKeepFolder(_:)), keyEquivalent: "")
+        file.addItem(.separator())
+        file.addItem(withTitle: "Install Ableton Device…", action: #selector(installDevice(_:)), keyEquivalent: "")
         file.addItem(.separator())
         file.addItem(withTitle: "Open in Browser", action: #selector(openInBrowser(_:)), keyEquivalent: "")
         file.addItem(withTitle: "Show Server Log", action: #selector(showServerLog(_:)), keyEquivalent: "")

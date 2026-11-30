@@ -7,6 +7,10 @@ import WebKit
 ///   kill -USR2 <pid>   sets the music folder to the path in $JAMPLE_DEBUG_DIR/music_dir,
 ///                      as if picked in the folder panel
 ///   kill -INT <pid>    quits as File > Quit does (stops the server first)
+///   kill -HUP <pid>    runs File > Install Ableton Device…; the replace question is answered by
+///                      $JAMPLE_DEBUG_DIR/replace_device ("replace" or "cancel") if that file
+///                      exists, and the files it would show in Finder are written to
+///                      $JAMPLE_DEBUG_DIR/revealed instead
 @MainActor
 enum DebugHooks {
     private static var sources: [DispatchSourceSignal] = []
@@ -18,11 +22,29 @@ enum DebugHooks {
         // Not NSApp.terminate directly: inside this main-queue callback the main queue can't run the
         // task that answers .terminateLater, so quitting would hang. A run-loop perform is outside it.
         on(SIGINT) { RunLoop.main.perform { NSApp.terminate(nil) } }
+        on(SIGHUP) { DeviceInstaller.run(window: window) }
         on(SIGUSR2) {
             if let path = try? String(contentsOf: base.appendingPathComponent("music_dir"), encoding: .utf8) {
                 setMusicFolder(path.trimmingCharacters(in: .whitespacesAndNewlines))
             }
         }
+    }
+
+    private static var dir: URL? {
+        ProcessInfo.processInfo.environment["JAMPLE_DEBUG_DIR"].map { URL(fileURLWithPath: $0) }
+    }
+
+    /// A scripted answer from $JAMPLE_DEBUG_DIR/<name>, if that file exists.
+    static func answer(_ name: String) -> String? {
+        guard let url = dir?.appendingPathComponent(name) else { return nil }
+        return (try? String(contentsOf: url, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Writes text to $JAMPLE_DEBUG_DIR/<name>. Returns false (doing nothing) outside a scripted run.
+    static func record(_ name: String, _ text: String) -> Bool {
+        guard let url = dir?.appendingPathComponent(name) else { return false }
+        try? text.write(to: url, atomically: true, encoding: .utf8)
+        return true
     }
 
     private static func on(_ sig: Int32, _ handler: @escaping @MainActor () -> Void) {

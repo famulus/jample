@@ -30,6 +30,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Jample"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Support/Info.plist > "$APP/Contents/Info.plist"
 rsync -a --delete "$RUNTIME/" "$APP/Contents/Resources/runtime/"
+# The Max for Live device, for File > Install Ableton Device…. The .js must stay next to the .amxd.
+mkdir -p "$APP/Contents/Resources/MaxDevice"
+cp "$ROOT/m4l/JampleThin.amxd" "$ROOT/m4l/jample_reveal.js" "$APP/Contents/Resources/MaxDevice/"
 
 ICONSET="$OUT/Jample.iconset"
 if [[ ! -f "$OUT/Jample.icns" || Support/make-icon.swift -nt "$OUT/Jample.icns" ]]; then
