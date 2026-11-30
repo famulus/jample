@@ -2,9 +2,10 @@
 
 Jample is a sampler instrument that turns your whole music library into playable material.
 Point it at a folder of songs and it imports every track, finds the onsets (the attacks of
-notes and drum hits) and tempo in BPM.
-From there, you play it from Ableton Live: the JampleThin Max for Live device asks Jample
-for a random slice of a random song, cut cleanly at an onsets.
+notes and drum hits) with aubio, and, where a track has a steady beat, its tempo in BPM.
+From then on you play it from Ableton Live: the JampleThin Max for Live device asks Jample
+for a random slice of a random song, cut cleanly between two onsets, and loads it straight
+into its sample buffer.
 
 It's built for digging and happy accidents rather than careful sample prep:
 

@@ -99,9 +99,9 @@ class App extends React.Component {
 
     return (
       <div>
-        <div className="jample">
+        <div className="jampler">
 
-          <h1 className="logo">Jample</h1>
+          <h1 className="logo">Jampler</h1>
 
           <FilteredTracks
             parentState={this.state}

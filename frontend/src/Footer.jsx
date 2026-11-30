@@ -3,7 +3,7 @@ import './App.css';
 
 
 // This component contains the cute stripes in the lower right.
-// The Jample logo is rendered at the top of the page in App.jsx.
+// The Jampler logo is rendered at the top of the page in App.jsx.
 
 
 
