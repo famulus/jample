@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where the app keeps its settings, and the bundled compose file.
+/// Where the app keeps its settings and the server's state (database, secret key, logs).
 enum Paths {
     /// ~/Library/Application Support/Jample, or $JAMPLE_APP_DIR (for testing beside a real install).
     static let appDir: URL = {
@@ -13,14 +13,15 @@ enum Paths {
 
     static var envFile: URL { appDir.appendingPathComponent("jample.env") }
     static var serverLog: URL { appDir.appendingPathComponent("server.log") }
-
-    /// release/compose.yml, copied into Contents/Resources by build.sh.
-    static var composeFile: URL? { Bundle.main.url(forResource: "compose", withExtension: "yml") }
+    static var previousServerLog: URL { appDir.appendingPathComponent("server.previous.log") }
+    static var importLog: URL { appDir.appendingPathComponent("import.log") }
+    /// Written by puma (bin/jample-server sets PIDFILE), removed on a clean stop.
+    static var serverPid: URL { appDir.appendingPathComponent("server.pid") }
 }
 
-/// The release stack's env file (same keys as release/jample.env.example). The app reads and
-/// writes JAMPLE_MUSIC_DIR and JAMPLE_KEEP_DIR; the other keys are left as the user set them. JAMPLE_PROJECT is the
-/// app's own key: the compose project name, so a test copy can run beside a real one.
+/// The app's settings file, in the same KEY=value format as release/jample.env.example (the
+/// Docker release's settings). The app reads JAMPLE_MUSIC_DIR, JAMPLE_KEEP_DIR, JAMPLE_SLICES_DIR
+/// and JAMPLE_PORT and writes the first two; other keys are left as the user set them.
 struct EnvFile {
     let url: URL
 
@@ -66,8 +67,8 @@ struct EnvFile {
         return l[..<eq].trimmingCharacters(in: .whitespaces)
     }
 
-    /// Single quotes are literal in compose env files. A path containing one gets double quotes,
-    /// where `\` and `"` are escaped and `$` is doubled so it isn't interpolated.
+    /// Single quotes are literal. A path containing one gets double quotes, where `\` and `"` are
+    /// escaped and `$` is doubled (compose's rules, kept so the file stays readable by both).
     static func quote(_ value: String) -> String {
         if !value.contains("'") { return "'\(value)'" }
         let escaped = value
@@ -94,10 +95,10 @@ struct EnvFile {
 }
 
 /// The settings the app needs, read fresh from the env file each time.
-struct StackConfig {
+struct ServerConfig {
     let values: [String: String]
 
-    static func load() -> StackConfig { StackConfig(values: EnvFile(url: Paths.envFile).read()) }
+    static func load() -> ServerConfig { ServerConfig(values: EnvFile(url: Paths.envFile).read()) }
 
     private func value(_ key: String) -> String? {
         guard let v = values[key], !v.isEmpty else { return nil }
@@ -111,13 +112,11 @@ struct StackConfig {
         return FileManager.default.fileExists(atPath: dir, isDirectory: &isDir) && isDir.boolValue
     }
     var port: Int { Int(values["JAMPLE_PORT"] ?? "") ?? 3000 }
-    var project: String { value("JAMPLE_PROJECT") ?? "jample" }
-    var image: String { "\(value("JAMPLE_IMAGE") ?? "jample-web"):\(value("JAMPLE_VERSION") ?? "latest")" }
-    /// Where Keep saves slices (mounted at /keep). Same default as release/compose.yml.
+    /// Where Keep saves slices. Same default as release/compose.yml.
     var keepDir: String { value("JAMPLE_KEEP_DIR") ?? "\(NSHomeDirectory())/Music/jample_slices" }
-    /// Folders the stack bind-mounts read-write; created up front so they belong to the user.
-    var writableDirs: [String] {
-        [value("JAMPLE_SLICES_DIR") ?? "\(NSHomeDirectory())/Music/Jample/slices", keepDir]
-    }
+    /// Where the server renders slices for the Max device. Same default as release/compose.yml.
+    var slicesDir: String { value("JAMPLE_SLICES_DIR") ?? "\(NSHomeDirectory())/Music/Jample/slices" }
+    /// Folders the server writes to; created up front.
+    var writableDirs: [String] { [slicesDir, keepDir] }
     var url: URL { URL(string: "http://127.0.0.1:\(port)/")! }
 }
