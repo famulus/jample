@@ -20,9 +20,9 @@
       "Bash(git log:*)",
       "Bash(git show:*)",
       "Bash(git branch:*)",
-      "Bash(git:)",
       "Bash(curl -s http://localhost:3000/:*)",
-      "Bash(bin/dc:)"
+      "Bash(bin/dc:*)",
+      "Bash(git commit:*)"
     ],
     "ask": [
       "Bash(bin/dc down:*)",
@@ -32,7 +32,6 @@
       "Bash(bin/dc web bin/rails generate:*)",
       "Bash(bin/dc web bundle install:*)",
       "Bash(bin/dc frontend npm install:*)",
-      "Bash(git commit:*)",
       "Bash(git push:*)",
       "Bash(git merge:*)",
       "Bash(git reset:*)",

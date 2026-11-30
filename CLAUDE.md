@@ -57,7 +57,7 @@ Rebuild (`bin/dc build web`) only after changing a Dockerfile, `Gemfile`, or `pa
 
 ## Rules
 
-- **Ask before editing code or config, committing, pushing, merging, or opening a PR.** The user
+- **Ask before editing config, pushing, merging, or opening a PR.** The user
   prefers working on local files; don't route work through GitHub unless asked.
 - The development database holds the user's real library (thousands of tracks). Never run
   `db:drop`, `db:reset`, `db:schema:load`, `rake reset`, or `destroy_all` against development
