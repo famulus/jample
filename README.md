@@ -3,7 +3,7 @@
 Jample is a sampler instrument that turns your whole music library into playable material.
 Point it at a folder of songs and it imports every track, finds the onsets (the attacks of
 notes and drum hits) and tempo in BPM.
-From there, you play it from Ableton Live: the JampleThin Max for Live device asks Jample
+From there, you play it from Ableton Live: the JampleLive Max for Live device asks Jample
 for a random slice of a random song, cut cleanly at an onsets.
 
 It's built for digging and happy accidents rather than careful sample prep:
@@ -27,9 +27,11 @@ Max for Live. Nothing else: no Docker, no terminal.
 2. Open it. On first run it asks for your music folder, then imports it: it reads every track
    once to find its onsets and tempo, at about half a second per track. You can play as soon as
    some tracks are in, and File > Import New Music picks up tracks you add later.
-3. Choose **File > Install Ableton Device…**. It puts JampleThin into Live's User Library
-   (Presets > Instruments > Max Instrument).
-4. In Live, drag JampleThin from the browser onto a MIDI track and press **Rnd**.
+3. Choose **File > Install Ableton Device…**. It puts JampleLive into Live's User Library
+   (Presets > Instruments > Max Instrument). The device used to be called JampleThin; if the old
+   JampleThin is in that folder, Jample offers to move it to the Trash. Keep it until Live sets
+   that use it have JampleLive in its place, because Live loads it from that file.
+4. In Live, drag JampleLive from the browser onto a MIDI track and press **Rnd**.
 
 Jample.app has to be open while you play: it runs the Jample server the device talks to.
 Quitting it stops the server; your library and settings are kept. More in `macapp/README.md`.
@@ -75,9 +77,9 @@ source of truth for the schema.
 
 ---
 
-## 🎛️ Thin Max for Live device (JampleThin)
+## 🎛️ Thin Max for Live device (JampleLive)
 
-`m4l/JampleThin.amxd` is the Max for Live instrument, and it holds no logic. Rails picks the
+`m4l/JampleLive.amxd` is the Max for Live instrument, and it holds no logic. Rails picks the
 slice, cuts it to a WAV with ffmpeg (3 ms fades, source sample rate kept), and replies with a message Max
 passes straight to `buffer~`.
 

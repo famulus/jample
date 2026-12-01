@@ -101,7 +101,7 @@ class M4lControllerTest < ActionDispatch::IntegrationTest
     assert_match(/no later/, m4l("forward")["label"])
   end
 
-  # The server side of "each JampleThin keeps its own track": the device bug was two devices
+  # The server side of "each JampleLive keeps its own track": the device bug was two devices
   # sending the same voice id (see m4l/jample_voice.js); different ids never share state.
   test "two voices keep their own track and window" do
     other = make_track("01 Palace [A$AP Rocky].mp3", @onsets, artist: "A$AP Rocky", title: "Palace")

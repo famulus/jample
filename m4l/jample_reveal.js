@@ -1,4 +1,4 @@
-// Shows a file in Finder with it selected. Used by JampleThin's Keep button.
+// Shows a file in Finder with it selected. Used by JampleLive's Keep button.
 //
 // Runs in Max's built-in Node (node.script), so no third-party external is needed.
 // The API's keep reply carries "reveal": "<Mac path>"; the device sends `show_in_finder <path>` here (not `reveal`: node.script

@@ -18,7 +18,7 @@ class BuildDeviceTest(unittest.TestCase):
         shutil.copy(HERE / "build_device.py", cls.tmp)
         subprocess.run([sys.executable, str(cls.tmp / "build_device.py")], check=True,
                        capture_output=True)
-        patcher = json.loads((cls.tmp / "JampleThin.maxpat").read_text())["patcher"]
+        patcher = json.loads((cls.tmp / "JampleLive.maxpat").read_text())["patcher"]
         cls.boxes = {b["box"]["id"]: b["box"] for b in patcher["boxes"]}
         cls.lines = [(l["patchline"]["source"], l["patchline"]["destination"])
                      for l in patcher["lines"]]
@@ -107,7 +107,7 @@ class BuildDeviceTest(unittest.TestCase):
 
     def test_the_build_stamp_is_stable_and_changes_with_the_device(self):
         stamp = lambda text: re.search(r"build ([0-9a-f]{4})", text).group(1)
-        first = stamp((self.tmp / "JampleThin.maxpat").read_text())
+        first = stamp((self.tmp / "JampleLive.maxpat").read_text())
         self.assertEqual(first, stamp(self.build(self.tmp)))
         elsewhere, changed = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
         try:
@@ -125,16 +125,16 @@ class BuildDeviceTest(unittest.TestCase):
     def build(folder):
         subprocess.run([sys.executable, str(folder / "build_device.py")], check=True,
                        capture_output=True)
-        return (folder / "JampleThin.maxpat").read_text()
+        return (folder / "JampleLive.maxpat").read_text()
 
     def test_only_the_reveal_script_is_a_dependency(self):
         names = {d["name"] for d in self.patcher["dependency_cache"]}
         self.assertEqual({"jample_reveal.js"}, names)
 
     def test_amxd_wraps_the_same_patcher(self):
-        amxd = (self.tmp / "JampleThin.amxd").read_bytes()
+        amxd = (self.tmp / "JampleLive.amxd").read_bytes()
         self.assertTrue(amxd.startswith(b"ampf"))
-        self.assertIn((self.tmp / "JampleThin.maxpat").read_bytes().rstrip(b"\n"), amxd)
+        self.assertIn((self.tmp / "JampleLive.maxpat").read_bytes().rstrip(b"\n"), amxd)
 
 
 class Device:

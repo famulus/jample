@@ -3,8 +3,8 @@
 
     python3 m4l/build_device.py
 
-writes m4l/JampleThin.maxpat (readable patcher JSON) and
-m4l/JampleThin.amxd (the same patcher wrapped as a Live instrument).
+writes m4l/JampleLive.maxpat (readable patcher JSON) and
+m4l/JampleLive.amxd (the same patcher wrapped as a Live instrument).
 
 The device holds no logic. Each button sends one GET to the Rails API:
 
@@ -101,7 +101,7 @@ for i, (command, label, hint) in enumerate(COMMANDS):
     wire(button, command_msg)
     wire(command_msg, request)
 
-# --- voice id: stored with the Live set; unique among the JampleThins in it --------------
+# --- voice id: stored with the Live set; unique among the JampleLives in it --------------
 thisdevice = obj("live.thisdevice", 760, 200, 1, 3, ["bang", "int", "int"])
 voice_id = box("newobj", [760, 240, 90, 22], "pattr voice_id", 1, 3, varname="voice_id",
                saved_object_attributes={"parameter_enable": 1, "parameter_mappable": 0},
@@ -206,7 +206,7 @@ wire(mine, retract)
 wire(retract, zero, 1, 0)
 wire(zero, still, 0, 1)
 wire(retract, roll, 0, 0)
-# Show the ids on the device, to check by eye that each JampleThin gets its own: "stored" is
+# Show the ids on the device, to check by eye that each JampleLive gets its own: "stored" is
 # what the pattr outputs (the js input), "voice" is the id that goes into the request.
 # "voice: none" means the js never handed one out.
 show_stored = obj("prepend set stored:", 760, 400, 1, 1)
@@ -314,11 +314,11 @@ text = json.dumps(patcher, indent=1)
 # the stamp depends only on the device itself, not on where it was built.
 build = hashlib.sha1(text.replace(json.dumps(str(HERE))[1:-1], "").encode("utf-8")).hexdigest()[:4]
 text = text.replace(BUILD_PLACEHOLDER, f"build {build}")
-(HERE / "JampleThin.maxpat").write_text(text + "\n")
+(HERE / "JampleLive.maxpat").write_text(text + "\n")
 
 # .amxd = "ampf" header (instrument: "iiii"), a "meta" chunk, then "ptch" + length + patcher JSON.
 payload = text.encode("utf-8") + b"\n\x00"
 header = b"ampf" + struct.pack("<I", 4) + b"iiii" + b"meta" + struct.pack("<II", 4, 1)
-(HERE / "JampleThin.amxd").write_bytes(header + b"ptch" + struct.pack("<I", len(payload)) + payload)
+(HERE / "JampleLive.amxd").write_bytes(header + b"ptch" + struct.pack("<I", len(payload)) + payload)
 
-print(f"build {build}: {len(boxes)} boxes, {len(lines)} patch cords -> JampleThin.maxpat, JampleThin.amxd")
+print(f"build {build}: {len(boxes)} boxes, {len(lines)} patch cords -> JampleLive.maxpat, JampleLive.amxd")

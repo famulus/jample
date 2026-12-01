@@ -10,7 +10,7 @@ UI), which keeps its database in a single SQLite file. No source code, Ruby, Nod
 ## Requirements
 
 - An Apple Silicon Mac with Docker Desktop running.
-- Ableton Live with Max for Live, and the JampleThin device from `m4l/`.
+- Ableton Live with Max for Live, and the JampleLive device from `m4l/`.
 
 ## First run
 
@@ -28,7 +28,7 @@ UI), which keeps its database in a single SQLite file. No source code, Ruby, Nod
    docker compose --env-file jample.env exec web bin/rails import_tracks
    ```
 
-4. Open http://localhost:3000 for the web UI, or load the JampleThin device in Live and press Rnd.
+4. Open http://localhost:3000 for the web UI, or load the JampleLive device in Live and press Rnd.
 
 ## Everyday use
 

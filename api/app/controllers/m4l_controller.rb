@@ -1,4 +1,4 @@
-# Endpoints for the thin Max for Live device (m4l/JampleThin.maxpat).
+# Endpoints for the thin Max for Live device (m4l/JampleLive.maxpat).
 #
 #   GET /m4l/<command>/<voice id>
 #

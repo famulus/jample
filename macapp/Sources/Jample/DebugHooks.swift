@@ -11,7 +11,9 @@ import WebKit
 ///   kill -HUP <pid>    runs File > Install Ableton Device…; the replace question is answered by
 ///                      $JAMPLE_DEBUG_DIR/replace_device ("replace" or "cancel") if that file
 ///                      exists, and the files it would show in Finder are written to
-///                      $JAMPLE_DEBUG_DIR/revealed instead
+///                      $JAMPLE_DEBUG_DIR/revealed instead. If an old JampleThin.amxd is in the
+///                      folder, $JAMPLE_DEBUG_DIR/old_device ("trash" or "keep") answers whether to
+///                      trash it, and what was trashed is written to $JAMPLE_DEBUG_DIR/trashed
 @MainActor
 enum DebugHooks {
     private static var sources: [DispatchSourceSignal] = []

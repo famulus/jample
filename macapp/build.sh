@@ -90,7 +90,7 @@ for arch in "${ARCHS[@]}"; do
 done
 # The Max for Live device, for File > Install Ableton Device…. The .js must stay next to the .amxd.
 mkdir -p "$APP/Contents/Resources/MaxDevice"
-cp "$ROOT/m4l/JampleThin.amxd" "$ROOT/m4l/jample_reveal.js" "$APP/Contents/Resources/MaxDevice/"
+cp "$ROOT/m4l/JampleLive.amxd" "$ROOT/m4l/jample_reveal.js" "$APP/Contents/Resources/MaxDevice/"
 
 ICONSET="$OUT/Jample.iconset"
 if [[ ! -f "$OUT/Jample.icns" || Support/make-icon.swift -nt "$OUT/Jample.icns" ]]; then

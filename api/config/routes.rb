@@ -9,7 +9,7 @@ Rails.application.routes.draw do
   # Route for recent tracks by Sarah
   get 'get_recent_tracks' => 'jample#get_recent_tracks'
 
-  # Thin Max for Live device (m4l/JampleThin): one GET per button, see M4lController.
+  # Thin Max for Live device (m4l/JampleLive): one GET per button, see M4lController.
   get 'm4l/:command/:voice' => 'm4l#command'
 
   post 'set_filter/' => 'jample#set_filter'

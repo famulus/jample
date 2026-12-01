@@ -16,10 +16,12 @@ What it does:
 - Starts the server (`runtime-arm64/bin/jample-server` or `runtime-x86_64/…` inside the app), shows "Starting Jample…" until
   it answers, then the UI. If the port is already taken (the dev stack, another copy) it says so
   before starting anything. If the server stops on its own, the window shows the end of its log.
-- File > Install Ableton Device… copies the bundled JampleThin.amxd and its jample_reveal.js
+- File > Install Ableton Device… copies the bundled JampleLive.amxd and its jample_reveal.js
   (they must stay together) into Live's User Library, `Presets/Instruments/Max Instrument`, or
   into a folder you pick if there's no User Library, then shows them in Finder. A different
-  version already there is replaced only after asking.
+  version already there is replaced only after asking. If the folder still has the device under
+  its old name, JampleThin.amxd, it then asks whether to move that to the Trash ("Keep It" is
+  the default, since Live sets saved with JampleThin load it from that file).
 - File > Import New Music (⌘I) picks up new tracks. Quitting during an import asks first;
   tracks already imported are kept.
 - Quitting (or closing the window) stops the server: SIGTERM, then SIGKILL after 5 seconds. If
@@ -52,7 +54,7 @@ macapp/build.sh --open     # build and launch
 
 `build.sh` copies the runtime into the app without what's only needed to build it (Ruby's
 headers and static library, caches, gems' test and doc folders, gems Jample never loads), and
-copies `m4l/JampleThin.amxd` and `m4l/jample_reveal.js` into `Contents/Resources/MaxDevice`.
+copies `m4l/JampleLive.amxd` and `m4l/jample_reveal.js` into `Contents/Resources/MaxDevice`.
 The universal app is about 234 MB (about 115 MB per architecture).
 
 Sources are downloaded once into `macapp/build/src` and checked against SHA-256 sums in the
