@@ -2,7 +2,8 @@
 
 A small native Mac app that runs Jample: a regular window with a Dock icon that shows the Jample
 web UI in a WebKit view. No menu bar extra, and no Docker: the app bundles its own server
-runtime (Ruby, the Rails app, ffmpeg and aubio) and runs it on 127.0.0.1.
+runtime (Ruby, the Rails app, ffmpeg and aubio) and runs it on 127.0.0.1. It runs on macOS 15
+(Sequoia) or later, on Apple Silicon and Intel Macs (see "Apple Silicon and Intel" below for why 15).
 
 What it does:
 
@@ -12,7 +13,7 @@ What it does:
 - File > Choose Kept Slices Folder… picks where the Keep button saves slices (WAV). It's written
   to `JAMPLE_KEEP_DIR` and the server restarts. The default is `~/Music/jample_slices`.
   File > Show Kept Slices in Finder opens it.
-- Starts the server (`runtime/bin/jample-server` inside the app), shows "Starting Jample…" until
+- Starts the server (`runtime-arm64/bin/jample-server` or `runtime-x86_64/…` inside the app), shows "Starting Jample…" until
   it answers, then the UI. If the port is already taken (the dev stack, another copy) it says so
   before starting anything. If the server stops on its own, the window shows the end of its log.
 - File > Install Ableton Device… copies the bundled JampleThin.amxd and its jample_reveal.js
@@ -27,12 +28,14 @@ What it does:
 
 ## Build
 
-Needs the Xcode Command Line Tools, Homebrew's `libyaml` and `openssl@3`, and the dev stack
+Needs the Xcode Command Line Tools, Homebrew's `libyaml` and `openssl@3` (the Intel runtime
+needs Rosetta instead and builds its own; see below), and the dev stack
 running (the UI is built in its frontend container):
 
 ```bash
 macapp/build-runtime.sh    # -> macapp/build/runtime (the first run takes a few minutes)
-macapp/build.sh            # -> macapp/build/Jample.app (Apple Silicon), runtime copied in
+ARCH=x86_64 macapp/build-runtime.sh   # -> macapp/build/runtime-x86_64, the Intel one
+macapp/build.sh            # -> macapp/build/Jample.app, universal (see below; ARCH=arm64 for Apple Silicon only)
 macapp/build.sh --open     # build and launch
 ```
 
@@ -43,19 +46,56 @@ macapp/build.sh --open     # build and launch
 | `ruby/` | Ruby 3.4.7 from the official tarball, relocatable |
 | `app/` | a copy of `api/`, gems vendored without the dev/test groups, the React UI in `public/` |
 | `tools/` | a minimal LGPL ffmpeg and aubio (aubioonset, aubiotrack, jample_tempo), built from source |
-| `lib/` | Homebrew's openssl and libyaml, which Ruby links, rewritten to load from here |
+| `lib/` | Homebrew's openssl and libyaml, which Ruby links, rewritten to load from here (empty in the Intel runtime, which links its own statically) |
 | `LICENSES/` | licence texts for what ships, and a README listing the components |
 | `bin/jample-server` | `jample-server` serves, `jample-server import` imports |
 
 `build.sh` copies the runtime into the app without what's only needed to build it (Ruby's
 headers and static library, caches, gems' test and doc folders, gems Jample never loads), and
 copies `m4l/JampleThin.amxd` and `m4l/jample_reveal.js` into `Contents/Resources/MaxDevice`.
-The app is about 112 MB.
+The universal app is about 234 MB (about 115 MB per architecture).
 
 Sources are downloaded once into `macapp/build/src` and checked against SHA-256 sums in the
 script. The runtime can be copied anywhere and writes nothing inside itself, so it works from a
 signed, read-only app. Steps can be rerun on their own, e.g. `macapp/build-runtime.sh app ui`
 after changing the Rails app or the UI; then rebuild the app.
+
+### Apple Silicon and Intel (universal app)
+
+`build.sh` makes a universal app by default: a universal `Jample` binary and both runtimes,
+`Contents/Resources/runtime-arm64` and `runtime-x86_64`, each about the size of the old single
+one. The app starts the runtime for the slice that's running. A runtime can't be merged into one
+universal folder, because gems install into per-platform folders (nokogiri, sqlite3 and ffi are
+precompiled per platform), so the two sit side by side. `ARCH=arm64 macapp/build.sh` makes an
+Apple Silicon-only app, quicker for development and without the Intel runtime.
+
+The Intel runtime is built on an Apple Silicon Mac with `ARCH=x86_64`: `build-runtime.sh` reruns
+itself under Rosetta, so Ruby, the gems, ffmpeg and aubio build as x86_64 natively. Homebrew no
+longer installs on Intel, so it needs no Homebrew: its first step, `deps`, builds OpenSSL (3.5 LTS)
+and libyaml from source as static libraries into `build/src/x86_64/deps-out`, and Ruby links them
+in. OpenSSL's certificate folder is macOS's own `/private/etc/ssl`. It only needs Rosetta, once:
+
+```bash
+softwareupdate --install-rosetta --agree-to-license
+```
+
+Then:
+
+```bash
+macapp/build-runtime.sh               # -> macapp/build/runtime (arm64)
+ARCH=x86_64 macapp/build-runtime.sh   # -> macapp/build/runtime-x86_64 (build files in build/src/x86_64)
+macapp/build.sh                       # -> macapp/build/Jample.app, universal
+```
+
+`api/Gemfile.lock` lists the `x86_64-darwin` platform, so the precompiled gems install for Intel.
+ffmpeg is built without its x86 assembly unless `nasm` is installed.
+
+The scripts build Ruby, ffmpeg and aubio (and the Intel openssl and libyaml) for macOS 13 and
+later (`MACOSX_DEPLOYMENT_TARGET`), but the arm64 runtime's Homebrew openssl and libyaml are built
+for the macOS of the Mac that bottled them, which can require a newer one (macOS 15 for the
+current bottles). `build-runtime.sh`'s verify step checks every Mach-O is the right
+architecture, records the newest macOS any of them needs in `runtime*/MINIMUM_MACOS`, and
+`build.sh` sets the app's `LSMinimumSystemVersion` to the newest of the runtimes it bundles.
 
 The aubio tools in `tools/` decode audio with the bundled ffmpeg before analysing it, because
 macOS's own mp3 decoder (which aubio would otherwise use) places the start of some mp3s about
@@ -136,9 +176,9 @@ Shipping it as a download (Phase 5 of the native-app plan) needs:
 - **Notary credentials**, saved once:
   `xcrun notarytool store-credentials jample-notary --apple-id <id> --team-id <TEAMID>` with an
   app-specific password.
-- **Signing inside out with the hardened runtime**: each of the ~240 Mach-O files in
-  `Contents/Resources/runtime` (Ruby, its extensions and gems' `.bundle`s, openssl/libyaml,
-  ffmpeg and the aubio tools) gets `codesign --options runtime --timestamp`, then the app. The
+- **Signing inside out with the hardened runtime**: each of the Mach-O files in
+  `Contents/Resources/runtime-arm64` and `runtime-x86_64`, about 240 per runtime (Ruby, its
+  extensions and gems' `.bundle`s, openssl/libyaml, ffmpeg and the aubio tools), gets `codesign --options runtime --timestamp`, then the app. The
   shell scripts in the runtime are sealed as resources by the app's signature.
 - **Entitlements: none expected** (`Support/Jample.entitlements` is empty). The bundled Ruby has
   no JIT (built without YJIT), so no `allow-jit`; ffi and fiddle aren't loaded in production, so

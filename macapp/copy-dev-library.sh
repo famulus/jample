@@ -45,7 +45,7 @@ STATE="${JAMPLE_APP_DIR:-$HOME/Library/Application Support/Jample}"
 ENV_FILE="$STATE/jample.env"
 TARGET="$STATE/jample.sqlite3"
 if [[ -n "${JAMPLE_RUNTIME_DIR:-}" ]]; then RUNTIME="$JAMPLE_RUNTIME_DIR"
-elif [[ -d "$HERE/build/Jample.app/Contents/Resources/runtime" ]]; then RUNTIME="$HERE/build/Jample.app/Contents/Resources/runtime"
+elif [[ -d "$HERE/build/Jample.app/Contents/Resources/runtime-$(uname -m)" ]]; then RUNTIME="$HERE/build/Jample.app/Contents/Resources/runtime-$(uname -m)"
 else RUNTIME="$HERE/build/runtime"; fi
 SQLITE=/usr/bin/sqlite3
 

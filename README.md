@@ -20,8 +20,8 @@ Your music folder is only ever read, never changed.
 
 ## Installing Jample (musicians)
 
-You need an Apple Silicon Mac and Ableton Live with Max for Live. Nothing else: no Docker, no
-terminal.
+You need a Mac running macOS 15 (Sequoia) or later, Apple Silicon or Intel, and Ableton Live with
+Max for Live. Nothing else: no Docker, no terminal.
 
 1. Download **Jample.app** and drag it to your Applications folder.
 2. Open it. On first run it asks for your music folder, then imports it: it reads every track

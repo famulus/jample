@@ -1,16 +1,23 @@
 import Darwin
 import Foundation
 
-/// The native server runtime bundled at Contents/Resources/runtime (built by
-/// macapp/build-runtime.sh, copied in by build.sh).
+/// The native server runtime for this Mac's architecture, bundled at
+/// Contents/Resources/runtime-arm64 or runtime-x86_64 (built by macapp/build-runtime.sh, copied in
+/// by build.sh). The app is universal, so this is decided by the slice that's running.
 enum Runtime {
     /// $JAMPLE_RUNTIME_DIR points a build at another runtime folder (e.g. macapp/build/runtime).
     static var dir: URL? {
         if let custom = ProcessInfo.processInfo.environment["JAMPLE_RUNTIME_DIR"], !custom.isEmpty {
             return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
         }
-        return Bundle.main.url(forResource: "runtime", withExtension: nil)
+        return Bundle.main.url(forResource: "runtime-\(arch)", withExtension: nil)
     }
+
+    #if arch(x86_64)
+    static let arch = "x86_64"
+    #else
+    static let arch = "arm64"
+    #endif
 
     /// bin/jample-server: `serve` (the default) or `import`.
     static var launcher: URL? {
